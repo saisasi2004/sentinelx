@@ -76,8 +76,8 @@ Press `Ctrl+C` in the terminal and wait until you can type again, up to 20 secon
 There are five warehouses. When you load one, Gazebo changes to it and the robot does the rest by itself: it explores
 first, and then it checks every checkpoint on the map it made.
 
-> **This part is new and has not been tried in the simulator yet.** The pictures in this guide are older and do not show
-> the box *Environment*.
+> This part is new. Compact 02 has been tried from start to end, the other new ones not yet. The pictures in this guide are
+> older and do not show the box *Environment*.
 
 **Once, before the first use,** build the new files. Close the app, then run:
 

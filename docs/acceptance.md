@@ -37,7 +37,7 @@ source install/setup.bash && scripts/acceptance survey explore
 ```
 
 One more group loads two warehouses one after the other, `compact` and then `rooms`. It checks that Gazebo shows the right racks, and
-that the robot explores, saves, loads and then checks every checkpoint. It is new and has not been run yet:
+that the robot explores, saves, loads and then checks every checkpoint. The script itself has not been run yet:
 
 ```bash
 source install/setup.bash && scripts/acceptance inspect

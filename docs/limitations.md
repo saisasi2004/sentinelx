@@ -4,8 +4,8 @@
 
 - **Simulation only.** No hardware test, no safety certification. Battery charge and charging are simulated.
 - **No sensor fusion.** Wheel odometry is the only odometry source. The IMU is shown but not fused.
-- **Changing the warehouse is not tested in the simulator yet.** The four new warehouses, the restart of Gazebo from the page and the
-  automatic *explore, then check* are written and have tests, but none of them has been run.
+- **Changing the warehouse has been tried only once.** Compact 02 worked from exploring to the last checkpoint. Rooms 03, Islands 04 and
+  Corner 05 have not been checked to the end, see the [test report](test-report.md#not-run).
 - **Changing the warehouse restarts everything.** A live map that is not saved is lost, and the robot starts at its dock again. The
   battery starts full.
 - **Every warehouse is flat and small.** Up to eight racks, because there are eight rack markers, and walls only along the axes.

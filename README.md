@@ -52,7 +52,7 @@ or start with it. Gazebo changes to it, the robot explores it, saves the map and
 source install/setup.bash && ros2 launch sentinelx_bringup sentinelx.launch.py environment:=compact
 ```
 
-This part is new and has not been run in the simulator yet, see the [test report](docs/test-report.md#not-run).
+This part is new. `compact` has been tried from start to end, the other new ones not yet, see the [test report](docs/test-report.md#not-run).
 
 Each window has a flag. Both are `true` unless you change them:
 

@@ -47,11 +47,11 @@ web page. It did not build, because the CMake cache pointed to a `libfastcdr` ve
 
 **Other warehouses.** Four more warehouses, a list on the Mapping page to load one, and an automatic sequence: explore, save, load,
 find the position, check the checkpoints. Loading one restarts the simulation, because every node reads its warehouse at the start
-and odometry cannot be set back to zero. Written and reviewed by reading only. **Not built, run or tested yet.**
+and odometry cannot be set back to zero. Tried once by the user with Compact 02: explored, saved, and 4 of 4 checkpoints checked.
 
 **First try by the user, and what it showed**
 
 | Found | Cause | Fix |
 | --- | --- | --- |
-| The terminal repeated *KeepoutFilter: Failed to get costmap frame* five times a second, 1035 times in one run | AMCL waited for a start position, so the `map` frame did not exist. The page asked the user for it, although the app knows where it placed the robot | The mission gives AMCL the launch pose, or the last trusted position after a map change. Not run yet |
-| The box *Environment* was missing | The browser kept the old page, because the server sent no cache rule | Every answer now asks the browser to check for a newer version, and the page reloads when the server was started again. Not run yet |
+| The terminal repeated *KeepoutFilter: Failed to get costmap frame* five times a second, 1035 times in one run | AMCL waited for a start position, so the `map` frame did not exist. The page asked the user for it, although the app knows where it placed the robot | The mission gives AMCL the launch pose, or the last trusted position after a map change. In the next four starts of Nav2 there were no such errors |
+| The box *Environment* was missing | The browser kept the old page, because the server sent no cache rule | Every answer now asks the browser to check for a newer version, and the page reloads when the server was started again. The user could then load another warehouse from the page |

@@ -299,13 +299,28 @@ The other combinations were only measured by script.
 
 See [benchmark method and results](benchmark.md).
 
+## Changing the warehouse, one run by the user
+
+On 2027-01-01 from 20:54, started by hand and read from the saved logs and records. One run each, so this shows that it works,
+not how reliably.
+
+| What | Result |
+| --- | --- |
+| West 01, start position set by the robot itself | *Idle* 4 s after *Localizing*, no keepout errors (1035 in the run before the fix) |
+| Compact 02, explored by itself | Ended after 178 s because nothing was left to explore |
+| Map saved and loaded, position found | Saved as `compact-1`, *Idle* 7 s after saving had finished |
+| Compact 02, checkpoints | 4 of 4 reached, none skipped, rack markers R01 to R04 read. 94.8 s, 8.0 m, no recoveries |
+| Scored against Gazebo truth during that patrol | 0 contacts, position error 0.097 m RMSE, 0.149 m at most |
+| Return to the dock on the new map | Docked twice |
+| A second change, to a warehouse with eight racks | Gazebo restarted and exploring began. The user stopped it after 4 s |
+
+Known flaw: right after the change from live mapping to the saved map, the mission restarted AMCL once without need.
+
 ## Not run
 
-- **Everything about changing the warehouse**, added after the results above: the four new warehouses, the restart of Gazebo from the
-  page, *explore, then check*, and the start through `session`. The code was only reviewed by reading. The unit tests and
-  acceptance results above are from the version before it. To check it, run `scripts/build`, `scripts/test` and
-  `scripts/acceptance launch ready inspect`.
-- **The start position that the robot sets by itself**, and the page that reloads after a restart. Also added later and only reviewed.
+- **Rooms 03 and Corner 05**, and the full sequence in Islands 04.
+- **The unit tests and live checks for changing the warehouse.** The results above are from the version before it. To check it, run
+  `scripts/test` and `scripts/acceptance launch ready inspect`.
 - Real hardware, a screen reader, browsers other than Chrome, and touch on a physical device.
 - Patrols longer than a few minutes, and more than two laps.
 - More than one Command Center user at a time in the live system. The unit tests cover the ownership rule.
