@@ -18,7 +18,7 @@ real-time factor. Mission time, distance and speed are measured in simulated tim
 ## Unit tests
 
 <!-- units -->
-230 tests, 0 failures, 0 skipped. Last run 2027-01-01 19:57.
+290 tests, 0 failures, 0 skipped. Last run 2027-01-01 21:37.
 <!-- end units -->
 
 ## Live acceptance
@@ -319,9 +319,8 @@ Known flaw: right after the change from live mapping to the saved map, the missi
 ## Not run
 
 - **Rooms 03 and Corner 05**, and the full sequence in Islands 04.
-- **The unit tests and live checks for changing the warehouse.** The results above are from the version before it. To check it, run
-  `scripts/test` and `scripts/acceptance launch ready inspect`.
-- **The automatic checks on GitHub**, until the first push that contains `.github/workflows/ci.yml`.
+- **The live checks for changing the warehouse.** The live results above are from the version before it. The unit tests are newer and
+  cover it. To check it live, run `scripts/acceptance launch ready inspect`.
 - Real hardware, a screen reader, browsers other than Chrome, and touch on a physical device.
 - Patrols longer than a few minutes, and more than two laps.
 - More than one Command Center user at a time in the live system. The unit tests cover the ownership rule.
