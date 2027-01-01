@@ -1,0 +1,3 @@
+#!/usr/bin/python3
+from sentinelx.safety import Safety,run
+run(Safety)

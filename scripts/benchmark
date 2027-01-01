@@ -1,0 +1,83 @@
+#!/usr/bin/python3
+"""Paired Nav2 and PID baseline patrols with identical scenarios, seeds, start, route and limits.
+
+  scripts/benchmark                                   clear and yellow, seeds 1 2 3, both stacks
+  scripts/benchmark --scenarios cart --seeds 1 2      a smaller set
+Each run owns an isolated stack. Results: runs/benchmark/results.json. --into adds them to a
+Command Center data directory so Benchmark Lab can show them.
+"""
+import argparse,json,os,shutil,subprocess,sys,time
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1];OUT=ROOT/'runs/benchmark'
+LIMIT=300  # simulated seconds, the termination threshold for both stacks
+
+def one(mode,scenario,seed,domain):
+    from sentinelx.harness import isolate,leave,Stack
+    isolate(domain);name=f'{mode}-{scenario}-{seed}';data=OUT/name
+    shutil.rmtree(data,ignore_errors=True);data.mkdir(parents=True)
+    os.environ['SX_DATA']=str(data)
+    from sentinelx.records import Ledger
+    with Stack(data,OUT/(name+'.log'),navigation_mode=mode,scenario=scenario,seed=seed,web='false',port=8000+domain) as s:
+        if not s.sensing():
+            print('NOTE Gazebo sensors never started, its renderer hung.',flush=True);leave(9)
+        try:
+            if mode=='nav2':s.localize()
+            else:s.reach('IDLE',timeout=60)
+            s.retry('start',test=True,timeout=60);s.wait('run',lambda:s.last['state'].run_id,5);run=s.last['state'].run_id
+            s.wait('metrics',lambda:'metrics' in s.last and json.loads(s.last['metrics'].metrics_json or '{}').get('run')==run,20)
+            s.wait('finish',lambda:not s.last['state'].run_id or s.last['metrics'].elapsed_s>LIMIT or s.state=='PAUSED',LIMIT*2)
+            if s.last['state'].run_id:s.command('cancel')
+            db=Ledger(data)
+            s.wait('evaluation',lambda:any(r['run']==run and r['realtime_factor'] for r in db.rows('runs')),15)
+        except Exception as e:print('ERROR',type(e).__name__,e)
+        begin=s.history[0][0] if s.history else 0
+        for t,a,r in s.history[-6:]:print(f'   {t-begin:6.1f} {a} {r}')
+    leave(0)
+
+def collect(names):
+    from sentinelx.records import Ledger,summary
+    rows=[r for n in names if (OUT/n/'sentinel.db').exists() for r in Ledger(OUT/n).rows('runs') if r.get('test')]
+    return rows,summary(rows)
+
+def publish(names,target):
+    """Copy finished runs, evaluations and nothing else into a Command Center database."""
+    import sqlite3
+    from sentinelx.records import Ledger
+    with Ledger(target).db() as out:
+        for n in names:
+            src=sqlite3.connect(OUT/n/'sentinel.db')
+            for table in ('runs','evaluations'):out.executemany(f'INSERT OR REPLACE INTO {table} VALUES(?,?,?)',src.execute(f'SELECT id,updated,payload FROM {table}').fetchall())
+            src.close()
+
+def main():
+    a=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
+    a.add_argument('--scenarios',nargs='+',default=['clear','yellow']);a.add_argument('--seeds',nargs='+',type=int,default=[1,2,3]);a.add_argument('--modes',nargs='+',default=['nav2','pid_baseline'],choices=['nav2','pid_baseline'])
+    a.add_argument('--jobs',type=int,default=2,help='stacks at once, about four CPU cores each');a.add_argument('--domain',type=int,default=140);a.add_argument('--into',type=Path);a.add_argument('--missing',action='store_true',help='run only what has no result yet, then summarize everything');a.add_argument('--inside',nargs=3,help=argparse.SUPPRESS)
+    a=a.parse_args()
+    if a.inside:one(a.inside[0],a.inside[1],int(a.inside[2]),a.domain)
+    OUT.mkdir(parents=True,exist_ok=True)
+    # Both stacks of a pair run close together, so host load affects them alike.
+    queue=[(m,c,s) for c in a.scenarios for s in a.seeds for m in a.modes];names=['-'.join(map(str,q)) for q in queue]
+    if a.missing:queue=[q for q in queue if not collect(['-'.join(map(str,q))])[0]]
+    running={};hung=set();free=list(range(a.domain,a.domain+a.jobs))
+    while queue or running:
+        while queue and free:
+            q=queue.pop(0);d=free.pop(0);n='-'.join(map(str,q))
+            running[subprocess.Popen([sys.executable,__file__,'--inside',*map(str,q),'--domain',str(d)],stdout=open(OUT/(n+'.txt'),'w'),stderr=subprocess.STDOUT)]=(n,d,q)
+        time.sleep(.5)
+        for p in [p for p in running if p.poll() is not None]:
+            n,d,q=running.pop(p);free.append(d)
+            if p.returncode==9 and n not in hung:
+                hung.add(n);queue.insert(0,q);print(f'{n}: Gazebo renderer hung at startup, launching once more',flush=True);continue
+            rows,_=collect([n]);r=rows[0] if rows else {}
+            print(f"{n}: {r.get('result','no result')}, {r.get('elapsed',0):.0f} s, {r.get('distance',0):.1f} m, contacts {r.get('contacts')}",flush=True)
+    rows,total=collect(names)
+    (OUT/'results.json').write_text(json.dumps(dict(created=time.time(),limit_s=LIMIT,host=dict(cpu=os.cpu_count(),jobs=a.jobs,platform=' '.join(os.uname()[0:3:2])),summary={c:summary_of(rows,c) for c in a.scenarios},all=total,runs=rows),indent=1))
+    if a.into:publish(names,a.into)
+    for c in a.scenarios:
+        print('\n'+c)
+        for k,v in summary_of(rows,c).items():print('  ',k,'n',v['n'],'success',v['success'],{m:(round(v[m]['mean'],3),v[m]['sd'] and round(v[m]['sd'],3)) for m in ('elapsed','distance','error','localization_rmse','response','contacts','recoveries') if v[m]['mean'] is not None})
+def summary_of(rows,scenario):
+    from sentinelx.records import summary
+    return summary([r for r in rows if r['scenario']==scenario])
+if __name__=='__main__':main()

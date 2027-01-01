@@ -1,0 +1,4 @@
+#!/usr/bin/python3
+from sentinelx.common import run
+from sentinelx.vision import Vision
+run(Vision)

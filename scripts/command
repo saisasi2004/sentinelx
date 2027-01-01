@@ -1,0 +1,14 @@
+#!/usr/bin/python3
+import sys,json,rclpy
+from sentinelx_interfaces.srv import Command
+rclpy.init()
+n=rclpy.create_node('operator_request')
+c=sys.argv[1]
+client=n.create_client(Command,'/sentinel/'+('emergency' if c in ('estop','reset') else 'command'))
+if not client.wait_for_service(timeout_sec=6):sys.exit('Service unavailable')
+f=client.call_async(Command.Request(command=c,arguments=json.dumps(json.loads(sys.argv[2]) if len(sys.argv)>2 else {})))
+rclpy.spin_until_future_complete(n,f,timeout_sec=6)
+if not f.done():sys.exit('Command timed out')
+print(f.result())
+rclpy.shutdown()
+sys.exit(0 if f.result().accepted else 1)

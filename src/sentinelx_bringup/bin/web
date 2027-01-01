@@ -1,0 +1,6 @@
+#!/usr/bin/python3
+import sys
+from sentinelx.common import SHARE
+sys.path.insert(0,str(SHARE/'deps'))
+from sentinelx.web import main
+main()

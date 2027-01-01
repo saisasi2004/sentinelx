@@ -1,0 +1,357 @@
+#!/usr/bin/python3
+"""Live acceptance checks against real Gazebo, Nav2, AMCL and the mission.
+
+  scripts/acceptance                 run every group except the five-minute mapping groups
+  scripts/acceptance patrol battery  run selected groups
+Each group owns an isolated stack. Results go to runs/acceptance/<group>.json.
+"""
+import argparse,json,math,os,shutil,signal,subprocess,sys,time
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
+OUT=ROOT/'runs/acceptance'
+
+class Checks:
+    def __init__(self,s):self.s=s;self.results=[]
+    def check(self,name,ok,detail=''):
+        self.results.append(dict(name=name,passed=bool(ok),detail=str(detail)))
+        print(('PASS ' if ok else 'FAIL ')+name+(' · '+str(detail) if detail!='' else ''),flush=True)
+    def moved(self,seconds=.8):
+        a=self.s.truth;time.sleep(seconds);b=self.s.truth
+        return math.dist(a[:2],b[:2])+abs(a[2]-b[2])*.15
+    def still_within(self,limit):
+        """Seconds until Gazebo truth shows the robot at rest, or None."""
+        start=time.monotonic()
+        while time.monotonic()-start<limit:
+            a=self.s.truth;time.sleep(.15)
+            if math.dist(a[:2],self.s.truth[:2])<.002 and abs(a[2]-self.s.truth[2])<.004:return round(time.monotonic()-start,2)
+        return None
+    def rows(self,table='incidents'):
+        from sentinelx.records import Ledger
+        return Ledger(Path(self.data)).rows(table)
+    def moving(self):
+        self.s.wait('motion',lambda:abs(self.s.last['cmd'].linear.x)>.1,40)
+    def touch_free(self):
+        touches=json.loads(self.s.last['evaluation'].touches_json) if 'evaluation' in self.s.last else []
+        self.check('No contact',self.s.contacts==0,f'{self.s.contacts} contacts from Gazebo bumpers '+(json.dumps(touches) if touches else ''))
+        if touches and self.s.contacts==len(touches):self.check('Robot had been stopped before every contact',not any(any(t['command']) for t in touches))
+
+def launch(c):
+    s=c.s;s.reach('LOCALIZING',timeout=60);a=s.truth
+    for k,low in dict(scan=6,camera=5,odom=20,state=8,cmd=15).items():
+        s.wait(k+' rate',lambda:s.rate(k)>=low,15);c.check(k+' is live',True,f'{s.rate(k):.1f} Hz wall time')
+    c.check('Nothing moves at startup',math.dist(a[:2],s.truth[:2])<.01 and s.last['cmd'].linear.x==0)
+    c.check('Patrol refused before localization',not s.command('start',None).accepted)
+    names=[n.node_name for n in s.node.get_publishers_info_by_topic('/cmd_vel')]
+    c.check('One final velocity publisher',names==['safety'],names)
+    s.localize();s.wait('samples',lambda:len(s.errors)>5,10)
+    c.check('AMCL localizes on the saved map',s.errors[-1]<.1,f'{s.errors[-1]:.3f} m from truth')
+    tf=sorted(n.node_name for n in s.node.get_publishers_info_by_topic('/tf'))
+    c.check('AMCL is the only map transform owner','amcl' in tf and 'slam_toolbox' not in tf,tf)
+    s.retry('goal',pose=[3.,0.,0.]);s.reach('NAVIGATING',timeout=5);c.moving()
+    c.check('Nav2 velocity reaches the arbiter, not the wheels',[n.node_name for n in s.node.get_publishers_info_by_topic('/cmd_vel')]==['safety'])
+    c.check('Nav2 publishes a global path',len(s.last['plan'].poses)>10,f"{len(s.last['plan'].poses)} poses")
+    s.command('cancel');t=c.still_within(3);c.check('Canceled goal stops the robot',t is not None,f'{t} s')
+    s.wait('canceled',lambda:s.last['navigation'].status=='canceled',8);c.check('Nav2 confirms the cancellation',True)
+    for name,p in dict(rack=[1,1.55,0],restricted=[8,4,0],outside=[20,0,0],wall=[9.5,0,0]).items():
+        r=s.command('goal',None,pose=p);c.check('Goal refused: '+name,not r.accepted,r.detail)
+    s.retry('goal',pose=[2.,0.,math.pi/2]);s.reach('MISSION_COMPLETE','FAULT',timeout=50)
+    c.check('Click-to-navigate goal succeeds',s.state=='MISSION_COMPLETE',f'{math.dist(s.truth[:2],(2,0)):.3f} m from target by truth')
+    c.touch_free()
+
+def safety(c):
+    s=c.s;s.localize();s.retry('start');c.moving()
+    s.command('estop');t=c.still_within(2);c.check('E-stop halts a patrol',t is not None,f'{t} s to rest')
+    s.reach('PAUSED',timeout=3)
+    for cmd in ('resume','manual','home'):c.check(f'{cmd} refused while latched',not s.command(cmd,None).accepted)
+    c.check('Robot stays at rest',c.moved()<.005)
+    s.retry('reset',timeout=5);time.sleep(.6)
+    c.check('Reset does not resume motion',s.state=='PAUSED' and c.moved()<.005)
+    s.retry('resume');c.moving();c.check('Patrol resumes at the saved checkpoint',s.last['state'].checkpoint=='R01' and s.last['state'].run_id)
+    s.command('pause');t=c.still_within(2);c.check('Operator pause',t is not None,f'{t} s to rest')
+    s.wait('idle',lambda:s.last['navigation'].status!='canceling',8)
+    time.sleep(6)  # longer than AMCL may stay silent while moving
+    s.retry('manual');s.reach('MANUAL',timeout=5);time.sleep(.4);a=s.truth;states=set()
+    end=time.monotonic()+1.5
+    while time.monotonic()<end:s.command('drive',None,v=.1,w=0.);states.add(s.last['safety'].state);time.sleep(.08)
+    c.check('Manual drive moves the robot',math.dist(a[:2],s.truth[:2])>.06,f'{math.dist(a[:2],s.truth[:2]):.2f} m by truth')
+    c.check('No false sensor stop after a long rest','SENSOR_FAULT' not in states,', '.join(sorted(states)))
+    t=c.still_within(2);c.check('Silence from the operator stops the robot',t is not None,f'{t} s, dead-man 0.32 s')
+    c.check('Excess manual speed refused',not s.command('drive',None,v=.5,w=0.).accepted)
+    s.command('pause');s.retry('resume');c.moving()
+    bridge=[p for p in s.owned() if b'parameter_bridge' in Path(f'/proc/{p}/cmdline').read_bytes()]
+    os.kill(bridge[0],signal.SIGSTOP)
+    try:
+        t=c.still_within(4);c.check('Frozen sensor bridge stops the robot',t is not None,f'{t} s to rest')
+        s.reach('PAUSED',timeout=6);c.check('Sensor loss is named',s.last['state'].reason.startswith('Lost'),s.last['state'].reason)
+    finally:os.kill(bridge[0],signal.SIGCONT)
+    time.sleep(1.5);c.check('Returning sensors do not restart motion',s.state=='PAUSED' and c.moved()<.005)
+    s.retry('resume');c.moving()
+    arbiter=[p for p in s.owned() if b'sentinelx_bringup/safety' in Path(f'/proc/{p}/cmdline').read_bytes()]
+    os.kill(arbiter[0],signal.SIGKILL)
+    t=c.still_within(3);c.check('Killed arbiter: drive watchdog stops the robot',t is not None,f'{t} s to rest')
+    c.touch_free()
+
+def localization(c):
+    s=c.s;s.localize();s.retry('start');c.moving()
+    amcl=[p for p in s.owned() if b'nav2_amcl/amcl' in Path(f'/proc/{p}/cmdline').read_bytes()]
+    os.kill(amcl[0],signal.SIGKILL)
+    s.reach('PAUSED','FAULT',timeout=12);t=c.still_within(2)
+    c.check('Loss of AMCL stops map-based motion',t is not None,s.last['state'].reason)
+    c.check('Patrol cannot resume without localization',not s.command('resume',None).accepted)
+
+def nav2_crash(c):
+    """Kill the Nav2 controller while it drives. The mission must stop, restart Nav2 and drive again."""
+    s=c.s;s.localize();s.retry('start');c.moving();time.sleep(1)
+    server=[p for p in s.owned() if b'nav2_controller/controller_server' in Path(f'/proc/{p}/cmdline').read_bytes()]
+    os.kill(server[0],signal.SIGKILL)
+    t=c.still_within(3);c.check('Killed Nav2 controller stops the robot',t is not None,f'{t} s to rest')
+    s.reach('FAULT','PAUSED',timeout=30);c.check('Nav2 failure is reported','Nav2' in s.last['state'].reason,s.last['state'].reason)
+    t=time.monotonic();s.wait('restart',lambda:s.last['state'].reason=='Nav2 restarted',60);s.retry('start',timeout=40);c.moving()
+    c.check('Patrol drives again without a relaunch',s.state in ('PATROLLING','INVESTIGATING'),f'{time.monotonic()-t:.0f} s after the fault')
+    c.touch_free()
+
+def handoff(c):
+    s=c.s;s.localize()
+    c.check('Settings outside limits refused',not s.command('configure',None,stop_clearance=.1).accepted)
+    s.command('configure',speed_limit=.12)
+    s.retry('goal',pose=[2.,0.,0.]);c.moving();top=0
+    end=time.monotonic()+4
+    while time.monotonic()<end:top=max(top,s.last['cmd'].linear.x);time.sleep(.03)
+    c.check('Speed limit applies to Nav2',top<=.1201,f'{top:.3f} m/s');s.command('cancel');c.still_within(3)
+    s.command('configure',speed_limit=.2)
+    c.check('Waypoint inside a rack refused',not s.command('site',None,waypoints={'Bad':[1,1.5,0]}).accepted)
+    s.retry('site',timeout=15,waypoints={'BayA':[5.,0.,0.]},keepouts={'Spill':[3.2,-1.,4.,1.]},route=['BayA'])
+    time.sleep(2.5);inside=[];s.retry('start');s.reach('PATROLLING',timeout=5)
+    while s.state not in ('MISSION_COMPLETE','FAULT','PAUSED'):
+        x,y,_=s.truth;inside.append(3.2-.13<x<4+.13 and -1-.13<y<1+.13);time.sleep(.1)
+        if len(inside)>1500:break
+    c.check('Operator waypoint reached',s.state=='MISSION_COMPLETE',s.last['state'].reason)
+    c.check('Body stays out of the drawn keepout',not any(inside),f'{len(inside)} truth samples')
+    c.touch_free()
+
+def modes(c):
+    s=c.s;s.localize();s.wait('odom at origin',lambda:'odom' in s.last,5)
+    s.retry('mode',mode='pid_baseline');s.reach('IDLE',timeout=45);s.wait('mode',lambda:s.last['state'].mode=='pid_baseline',20)
+    s.wait('nav2 gone',lambda:'controller_server' not in s.node.get_node_names(),15)
+    c.check('Nav2 is not running in the PID baseline',True)
+    c.check('Free-form goal refused in the PID baseline',not s.command('goal',None,pose=[2,0,0]).accepted)
+    s.retry('goal',waypoint='R01');s.reach('NAVIGATING',timeout=5);c.moving()
+    c.check('Custom PID owns the motion',s.last['safety'].source=='patrol',s.last['safety'].source)
+    s.reach('MISSION_COMPLETE','FAULT',timeout=40);c.check('PID reaches a graph waypoint',s.state=='MISSION_COMPLETE',f'{math.dist(s.truth[:2],(1,0)):.3f} m by truth')
+    x=s.truth;s.retry('mode',mode='nav2',revision='west');s.localize(x);s.retry('goal',pose=[0.,0.,0.]);s.reach('MISSION_COMPLETE','FAULT',timeout=45)
+    c.check('Nav2 takes over again',s.state=='MISSION_COMPLETE',s.last['state'].reason)
+    c.touch_free()
+
+def incident(c,kind,loop=True):
+    """One prop, two laps: interrupt, photograph, resume, and recognize it the second time."""
+    s=c.s;s.localize();s.retry('start',loop=True,route=['R01','R03'],timeout=60)
+    s.reach("INVESTIGATING",timeout=60)
+    s.wait('precision control',lambda:s.last['safety'].source=='tracking',8);c.check('Tracking PID takes over from Nav2',s.last['navigation'].status!='active',s.last['navigation'].status)
+    s.wait('record',lambda:'incident' in s.last,90)
+    r=c.rows()[0];c.check('Classified from the camera',r['kind']==kind,r['kind'])
+    image=Path(c.data)/'evidence'/(r['image'] or 'none')
+    c.check('Original photograph saved',image.is_file() and image.stat().st_size>3000,image.name)
+    from sentinelx.common import F
+    true=F['scenarios'][c.args['scenario']]
+    c.check('Stand-off kept',math.dist(s.truth[:2],true)>.55,f'{math.dist(s.truth[:2],true):.2f} m from prop centre, note: {r["note"]}')
+    c.check('Approach completes',r['note'].startswith('Centered'),r['note'])
+    if r['target']:c.check('Target estimate',math.dist(r['target'],true)<.45,f"{math.dist(r['target'],true):.2f} m from truth")
+    i=s.last['state'].index;s.reach('PATROLLING',timeout=15);c.check('Patrol resumes',s.last['state'].index==i,'checkpoint '+s.last['state'].checkpoint)
+    try:s.wait('second sighting',lambda:c.rows()[0]['count']>1,240)
+    except TimeoutError:pass
+    rows=c.rows();c.check('Second lap updates the same incident',len(rows)==1 and rows[0]['count']>1,f"{len(rows)} record, {rows[0]['count']} sightings")
+    c.touch_free()
+
+def pair(c):
+    """A yellow and a red prop: the hazard first, then two separate incidents."""
+    s=c.s;s.localize();s.retry('start',route=['R01','R03'],timeout=60)
+    s.reach('MISSION_COMPLETE','FAULT','PAUSED',timeout=150)
+    rows=c.rows();kinds=[r['kind'] for r in rows]
+    c.check('Patrol completes around both',s.state=='MISSION_COMPLETE',s.last['state'].reason)
+    c.check('Two props make two incidents',sorted(kinds)==['hazard','package'],kinds)
+    c.check('Hazard severity is higher',{r['kind']:r['severity'] for r in rows}=={'hazard':'High','package':'Medium'})
+    c.touch_free()
+
+def yellow(c):incident(c,'package')
+def red(c):incident(c,'hazard')
+def tagged(c):incident(c,'misplaced')
+
+def lost(c):
+    """Take the prop away while the robot drives up to it."""
+    from gz.msgs10.entity_pb2 import Entity
+    from gz.msgs10.boolean_pb2 import Boolean
+    s=c.s;s.localize();s.retry('start',route=['R01','R03'],timeout=60);s.reach('INVESTIGATING',timeout=60)
+    s.wait('precision control',lambda:s.last['safety'].source=='tracking',8);time.sleep(1.5)
+    ok,out=s.transport.request('/world/sentinel/remove',Entity(name='sx_yellow',type=Entity.MODEL),Entity,Boolean,3500)
+    if not (ok and out.data):raise RuntimeError('Gazebo kept the prop')
+    t=time.monotonic();s.wait('search ends',lambda:s.state not in ('INVESTIGATING','REPORTING'),40)
+    c.check('Search for the missing target is bounded',True,f'{time.monotonic()-t:.1f} s')
+    r=c.rows();c.check('Recorded as a limited observation',len(r)==1 and 'target lost' in r[0]['note'],r and r[0]['note'])
+    s.reach('MISSION_COMPLETE','FAULT','PAUSED',timeout=150);c.check('Patrol completes afterwards',s.state=='MISSION_COMPLETE',s.last['state'].reason)
+    c.touch_free()
+
+def persist(c):
+    """Record an incident, stop everything, start again on the same data folder."""
+    import urllib.request
+    from sentinelx.harness import Stack
+    def get(path):
+        for _ in range(60):
+            try:return urllib.request.urlopen(f"http://127.0.0.1:{c.args['port']}{path}",timeout=3).read()
+            except OSError:time.sleep(.5)
+        raise RuntimeError('Web service unavailable')
+    s=c.s;s.localize();s.retry('start',route=['R01'],timeout=60);s.reach('MISSION_COMPLETE','FAULT','PAUSED',timeout=120)
+    before=json.loads(get('/api/records/incidents'));row=before[0];photo=get('/api/image/'+row['image']);s.close()
+    c.s=s=Stack(c.data,OUT/'persist-second.log',navigation_mode='nav2',scenario='clear',web='true',port=c.args['port']);c.second=s
+    after=json.loads(get('/api/records/incidents'))
+    c.check('Incident survives a full restart',after==before,f'{len(after)} incident')
+    c.check('Photograph survives',get('/api/image/'+row['image'])==photo,f'{len(photo)} bytes')
+    c.check('CSV export matches the record',row['id'].encode() in get('/api/records/incidents?format=csv'))
+    s.reach('LOCALIZING','IDLE',timeout=60);time.sleep(1);c.check('Restart does not resume the old patrol',not s.last['state'].run_id and s.state!='PATROLLING',s.state)
+    s.close()
+
+def blocked(c):
+    s=c.s;s.localize();s.retry('start',route=['R04'],timeout=60);far=[]
+    while s.state not in ('MISSION_COMPLETE','FAULT','PAUSED') and len(far)<1800:far.append(abs(s.truth[1]));time.sleep(.1)
+    c.check('Nav2 reroutes around the blocked aisle',s.state=='MISSION_COMPLETE' and max(far)>1.8,f'{s.state}, detour to |y|={max(far):.1f} m')
+    c.touch_free()
+
+def blocked_pid(c):
+    s=c.s;s.reach('IDLE',timeout=60);s.retry('start',route=['R04'],timeout=40);far=[]
+    while s.state not in ('MISSION_COMPLETE','FAULT','PAUSED') and len(far)<1800:far.append(abs(s.truth[1]));time.sleep(.1)
+    c.check('PID baseline takes another graph route',s.state=='MISSION_COMPLETE' and max(far)>1.8,f'{s.state}, detour to |y|={max(far):.1f} m')
+    r=c.rows();c.check('Blocked corridor reported once',[x['kind'] for x in r]==['blockage'],r and r[0]['marker'])
+    c.touch_free()
+
+def cart(c):
+    """Send the robot through the aisle the cart crosses, twice."""
+    s=c.s;s.localize();slow=0
+    for p in ([4.,-3.,0.],[0.,-3.,math.pi],[4.,-3.,0.]):
+        s.retry('goal',pose=p,timeout=30);s.reach('NAVIGATING',timeout=5)
+        while s.state=='NAVIGATING':slow+=s.last['safety'].state in ('STOP','CAUTION');time.sleep(.1)
+        if s.state=='RESUMING':s.reach('MISSION_COMPLETE','FAULT',timeout=90)
+        c.check("Goal past the moving cart",s.state=='MISSION_COMPLETE',s.last['state'].reason)
+        if s.state!='MISSION_COMPLETE':break
+    c.check('Arbiter slowed or stopped for the cart',slow>0,f'{slow*.1:.1f} s');c.touch_free()
+
+def battery(c):
+    s=c.s;s.localize();s.retry('start',timeout=60);s.wait('first checkpoint',lambda:s.last['state'].index>=1,60)
+    s.command('pause');s.wait('stopped',lambda:s.last['navigation'].status!='canceling',8);i=s.last['state'].index
+    s.retry('low_battery',timeout=10);s.retry('resume');s.reach('RETURNING_TO_BASE',timeout=10);c.check('Low battery returns to base',True)
+    s.reach('DOCKING','FAULT',timeout=90);s.wait('dock control',lambda:s.last['safety'].source=='dock' or s.state!='DOCKING',8)
+    c.check('Dock approach uses the precision PID',s.last['safety'].source=='dock',s.last['safety'].source)
+    s.reach('CHARGING','FAULT',timeout=40);d=math.dist(s.truth[:2],(-1.32,0))
+    c.check('Docked by marker 49 without contact',s.state=='CHARGING' and d>.35,f'{d:.2f} m from dock panel')
+    s.reach('PATROLLING','FAULT',timeout=60);c.check('Patrol resumes after charging',s.state=='PATROLLING' and s.last['state'].index==i,f'checkpoint {s.last["state"].checkpoint}')
+    c.moving();c.touch_free()
+
+def mapping(c,command,coverage):
+    s=c.s;s.reach('MAPPING',timeout=60);s.wait('SLAM pose',lambda:s.last.get('localization') and s.last['localization'].healthy,30)
+    owners=lambda:sorted(n.node_name for n in s.node.get_publishers_info_by_topic('/tf'))
+    try:s.wait('graph',lambda:'slam_toolbox' in owners(),15)
+    except TimeoutError:pass
+    c.check('SLAM Toolbox owns the map transform','slam_toolbox' in owners() and 'amcl' not in owners(),owners())
+    s.retry(command);s.reach('SURVEY','EXPLORING',timeout=5);s.reach('MAPPING','FAULT','PAUSED',timeout=480)
+    c.check(command.capitalize()+' finishes by itself',s.state=='MAPPING',s.last['state'].reason)
+    m=s.last['map'];known=sum(v>=0 for v in m.data)*m.info.resolution**2
+    c.check('Known area',known>=coverage,f'{known:.0f} m2, at least {coverage} expected')
+    e=sorted(s.errors);c.check('SLAM position against truth',e[-1]<.2,f'median {e[len(e)//2]:.3f} m, max {e[-1]:.3f} m')
+    s.retry('save',revision='fresh');s.wait('save',lambda:s.last['state'].reason.startswith('Saved') or s.state=='FAULT',40)
+    c.check('Map saved and validated',(Path(c.data)/'maps/fresh/revision.json').is_file(),s.last['state'].reason)
+    r=s.command('save',None,revision='fresh');c.check('Existing revision is not overwritten',not r.accepted,r.detail)
+    c.touch_free()
+def survey(c):mapping(c,'survey',88)
+def explore(c):mapping(c,'explore',75)
+
+def bumper(c):
+    """Positive control: a crate dropped onto the chassis must be counted."""
+    s=c.s;s.reach('IDLE',timeout=60);s.wait('instrument',lambda:s.contacts is not None,10);c.check('Zero before the crate',s.contacts==0)
+    from gz.msgs10.entity_factory_pb2 import EntityFactory
+    from gz.msgs10.boolean_pb2 import Boolean
+    sdf="<sdf version='1.9'><model name='crate'><pose>0.04 0 0.2 0 0 0</pose><link name='body'><inertial><mass>0.3</mass></inertial><collision name='c'><geometry><box><size>.1 .1 .1</size></box></geometry></collision></link></model></sdf>"
+    ok,out=s.transport.request('/world/sentinel/create',EntityFactory(sdf=sdf),EntityFactory,Boolean,3000)
+    if not (ok and out.data):raise RuntimeError('Gazebo did not create the crate')
+    try:s.wait('contact',lambda:s.contacts>0,6)
+    except TimeoutError:pass
+    c.check('Crate contact is counted',s.contacts>0,f'{s.contacts}')
+
+def pushed(c):
+    """Something moves the robot without turning its wheels. It must notice, correct its position and still dock."""
+    s=c.s;s.localize()
+    from gz.msgs10.pose_pb2 import Pose
+    from gz.msgs10.boolean_pb2 import Boolean
+    off=lambda:math.dist(s.truth[:2],s.last['localization'].pose[:2])
+    def push(dx,dy):
+        x,y,h=s.truth;m=Pose(name='turtlebot3_waffle_pi');m.position.x=x+dx;m.position.y=y+dy;m.position.z=.01;m.orientation.z=math.sin(h/2);m.orientation.w=math.cos(h/2)
+        ok,out=s.transport.request('/world/sentinel/set_pose',m,Pose,Boolean,3000)
+        if not (ok and out.data):raise RuntimeError('Gazebo did not move the robot')
+        s.wait('push',lambda:math.dist(s.truth[:2],(x+dx,y+dy))<.1,5)
+    def corrected(name,far):
+        try:t=s.wait('correction',lambda:s.last['localization'].healthy and off()<.15,25);c.check(name,True,f'{far} m off, corrected to {off():.2f} m in {t:.0f} s')
+        except TimeoutError:c.check(name,False,f'still {off():.2f} m off')
+    def docks(name):
+        try:s.reach('CHARGING','FAULT',timeout=130)
+        except TimeoutError:pass
+        d=math.dist(s.truth[:2],(-1.25,0));c.check(name,s.state=='CHARGING' and .35<d and abs(s.truth[1])<.2,f'{s.state} {s.last["state"].reason}, {abs(s.truth[1]):.2f} m from the centre line')
+        s.reach('IDLE','FAULT',timeout=30)
+    s.retry('goal',pose=[1.,.3,1.57]);s.reach('MISSION_COMPLETE',timeout=60)
+    push(0,-.9);time.sleep(1);c.check('The push is invisible to AMCL',off()>.7,f'{off():.2f} m off');corrected('Standing robot corrects its position',.9)
+    s.retry('home');docks('Docks after a push while standing')
+    s.retry('manual');push(0,.5);corrected('Corrects its position during manual drive',.5);c.check('Manual control is kept',s.state=='MANUAL',s.state);s.command('pause')
+    s.retry('goal',pose=[2.,0.,0.]);s.reach('MISSION_COMPLETE',timeout=60);s.retry('home')
+    s.wait('on the way',lambda:s.state=='RETURNING_TO_BASE' and s.truth[0]<1.5,60);push(0,.5);docks('Docks after a push on the way home')
+    s.retry('goal',pose=[1.,0.,3.14]);s.reach('MISSION_COMPLETE',timeout=60);s.retry('home');s.reach('DOCKING',timeout=60);push(0,-.5);docks('Docks after a push while docking')
+
+GROUPS=dict(pushed=(pushed,{}),launch=(launch,{}),safety=(safety,{}),localization=(localization,{}),handoff=(handoff,{}),modes=(modes,{}),nav2_crash=(nav2_crash,{}),
+    yellow=(yellow,dict(scenario='yellow')),red=(red,dict(scenario='red')),tagged=(tagged,dict(scenario='tagged')),pair=(pair,dict(scenario='pair')),
+    blocked=(blocked,dict(scenario='blocked')),blocked_pid=(blocked_pid,dict(scenario='blocked',navigation_mode='pid_baseline')),
+    cart=(cart,dict(scenario='cart')),battery=(battery,{}),bumper=(bumper,dict(navigation_mode='pid_baseline')),
+    lost=(lost,dict(scenario='yellow')),persist=(persist,dict(scenario='yellow',web='true',port=8290)),
+    survey=(survey,dict(navigation_mode='mapping')),explore=(explore,dict(navigation_mode='mapping')))
+LONG={'survey','explore'}
+
+def one(name,domain,again=False):
+    from sentinelx.harness import isolate,leave,Stack
+    isolate(domain);OUT.mkdir(parents=True,exist_ok=True)
+    fn,args=GROUPS[name];data=OUT/name
+    shutil.rmtree(data,ignore_errors=True);data.mkdir()
+    os.environ['SX_DATA']=str(data);start=time.monotonic();error=''
+    with Stack(data,OUT/(name+'.log'),**{'navigation_mode':'nav2','port':8000+domain,'web':'false',**args}) as s:
+        c=Checks(s);c.data=str(data);c.args=args
+        if not s.sensing():
+            print('NOTE Gazebo sensors never started, its renderer hung.','Gave up after two launches.' if again else 'Launching once more.',flush=True)
+            s.close();leave(1 if again else 9)
+        try:fn(c)
+        except Exception as e:
+            error=f'{type(e).__name__}: {e}';print('ERROR '+error,flush=True)
+        begin=s.history[0][0] if s.history else 0
+        report=dict(group=name,seconds=round(time.monotonic()-start),error=error,realtime_factor=getattr(s.last.get('evaluation'),'realtime_factor',None),sensor_gaps={k:round(v,2) for k,v in s.gaps.items()},checks=c.results,states=[[round(t-begin,1),a,r] for t,a,r in s.history])
+    (OUT/(name+'.json')).write_text(json.dumps(report,indent=1))
+    if error or not all(r['passed'] for r in c.results):
+        print('   longest sensor gaps',report['sensor_gaps'],'real-time factor',report['realtime_factor'])
+        for t,a,r in report['states'][-14:]:print(f'   {t:6.1f} {a} {r}')
+        leave(1)
+    leave(0)
+
+def main():
+    a=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
+    a.add_argument('groups',nargs='*',metavar='GROUP',help=', '.join(GROUPS));a.add_argument('--jobs',type=int,default=1,help='stacks at once, about four CPU cores each');a.add_argument('--domain',type=int,default=120);a.add_argument('--inside',action='store_true',help=argparse.SUPPRESS);a.add_argument('--again',action='store_true',help=argparse.SUPPRESS)
+    a=a.parse_args()
+    for g in a.groups:
+        if g not in GROUPS:sys.exit('Unknown group '+g)
+    if a.inside:one(a.groups[0],a.domain,a.again)
+    queue=a.groups or [g for g in GROUPS if g not in LONG];running={};failed=[];hung=[];free=list(range(a.domain,a.domain+a.jobs));OUT.mkdir(parents=True,exist_ok=True)
+    while queue or running:
+        while queue and free:
+            g=queue.pop(0);d=free.pop(0);log=open(OUT/(g+'.txt'),'w')
+            running[subprocess.Popen([sys.executable,__file__,g,'--inside','--domain',str(d)],stdout=log,stderr=subprocess.STDOUT)]=(g,d)
+        time.sleep(.3)
+        for p in [p for p in running if p.poll() is not None]:
+            g,d=running.pop(p)
+            if p.returncode==9:
+                hung.append(g);log=open(OUT/(g+'.txt'),'a')
+                running[subprocess.Popen([sys.executable,__file__,g,'--inside','--again','--domain',str(d)],stdout=log,stderr=subprocess.STDOUT)]=(g,d);continue
+            free.append(d);print(f'== {g} '+('passed' if p.returncode==0 else 'FAILED'));print((OUT/(g+'.txt')).read_text(),flush=True)
+            if p.returncode:failed.append(g)
+    if hung:print('Gazebo renderer hung once at startup and was launched again: '+', '.join(hung))
+    print('Failed: '+', '.join(failed) if failed else 'All groups passed');sys.exit(bool(failed))
+if __name__=='__main__':main()

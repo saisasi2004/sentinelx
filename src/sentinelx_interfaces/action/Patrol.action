@@ -1,0 +1,8 @@
+string[] checkpoints
+bool loop
+---
+bool completed
+string reason
+---
+string state
+uint32 index

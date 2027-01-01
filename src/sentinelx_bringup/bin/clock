@@ -1,0 +1,18 @@
+#!/usr/bin/python3
+"""Forward simulation time at 100 Hz. Gazebo emits every physics step, which costs each ROS node a wakeup."""
+import rclpy
+from sentinelx.common import spin
+from gz.transport13 import Node as Transport,SubscribeOptions
+from gz.msgs10.clock_pb2 import Clock as Source
+from rosgraph_msgs.msg import Clock
+rclpy.init()
+node=rclpy.create_node('sim_clock')
+out=node.create_publisher(Clock,'/clock',10)
+def forward(m):
+    c=Clock();c.clock.sec,c.clock.nanosec=m.sim.sec,m.sim.nsec
+    out.publish(c)
+options=SubscribeOptions();options.msgs_per_sec=100
+transport=Transport();transport.subscribe(Source,'/clock',forward,options)
+try:spin(node)
+except (KeyboardInterrupt,rclpy.executors.ExternalShutdownException):pass
+finally:rclpy.try_shutdown()

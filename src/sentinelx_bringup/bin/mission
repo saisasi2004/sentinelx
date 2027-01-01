@@ -1,0 +1,4 @@
+#!/usr/bin/python3
+from sentinelx.common import run
+from sentinelx.mission import Mission
+run(Mission)

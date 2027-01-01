@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -eu
+cd "$(dirname "$0")/.."
+rev=45633014a14e8f438495b532a723e4ad45cbbd31
+mkdir -p .cache
+touch .cache/COLCON_IGNORE
+if [ ! -d .cache/tb ]; then
+  git init .cache/tb
+  git -C .cache/tb fetch --depth=1 https://github.com/ROBOTIS-GIT/turtlebot3_simulations.git "$rev"
+  git -C .cache/tb checkout --detach FETCH_HEAD
+fi
+test "$(git -C .cache/tb rev-parse HEAD)" = "$rev"
+git -C .cache/tb diff --exit-code HEAD -- turtlebot3_gazebo
+dest=$PWD/src/sentinelx_bringup/resources
+cd .cache/tb/turtlebot3_gazebo
+sed -e 's/package:\/\/turtlebot3_gazebo\/models/package:\/\/sentinelx_bringup\/resources/' -e 's/0.122"/0.121"/' urdf/turtlebot3_waffle_pi.urdf > "$dest/waffle.urdf"
+cd models
+cp --parents turtlebot3_common/meshes/{bases/waffle_pi_base,sensors/lds,wheels/left_tire,wheels/right_tire}.stl "$dest/"
+sed -e 's|0.287|0.288|' -e 's|<topic>cmd_vel</topic>|<topic>/drive</topic>|' -e 's|<update_rate>30|<update_rate>10|' -e 's|<update_rate>200|<update_rate>50|' -e 's|<gz_frame_id>camera_rgb_frame|<gz_frame_id>camera_rgb_optical_frame|' -e 's|<topic>imu</topic>|<topic>imu</topic><gz_frame_id>imu_link</gz_frame_id>|' -e 's|<visualize>true|<visualize>false|' -e '/<link name="base_link">/a\      <sensor name="bumper" type="contact"><always_on>true</always_on><update_rate>30</update_rate><topic>/contacts</topic><contact><collision>base_collision</collision></contact></sensor>' turtlebot3_waffle_pi/model.sdf > "$dest/waffle.sdf"

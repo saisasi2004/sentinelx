@@ -1,0 +1,10 @@
+.cache/
+.deps/
+build/
+install/
+log/
+__pycache__/
+*.pyc
+*.db*
+.pytest_cache/
+runs/

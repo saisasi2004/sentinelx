@@ -1,0 +1,13 @@
+#!/usr/bin/python3
+import sys,yaml,cv2,numpy as np
+from pathlib import Path
+base=Path(__file__).resolve().parents[1]/'src/sentinelx_bringup'
+sys.path.insert(0,str(base))
+from sentinelx.world import generate
+assets=base/'resources'
+f=yaml.safe_load((base/'config/facility.yaml').read_text())
+for n in [*range(1,9),30,40,49]:
+    d=cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
+    pic=(getattr(cv2.aruco,'generateImageMarker',None) or cv2.aruco.drawMarker)(d,n,240)
+    cv2.imwrite(str(assets/f'{n}.png'),np.pad(pic,30,constant_values=255))
+(assets/'west.sdf').write_text(generate(f,assets,f['spawn']).replace(str(assets)+'/', ''))

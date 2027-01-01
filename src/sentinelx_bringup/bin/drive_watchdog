@@ -1,0 +1,19 @@
+#!/usr/bin/python3
+"""Gazebo-side timeout, including loss of the ROS bridge or arbiter."""
+from gz.transport13 import Node
+from gz.msgs10.twist_pb2 import Twist
+import time
+node=Node()
+pub=node.advertise('/drive',Twist)
+last=(0,Twist())
+def receive(msg):
+    global last
+    last=(time.monotonic(),msg)
+node.subscribe(Twist,'/cmd_vel',receive)
+try:
+    while True:
+        t,msg=last
+        pub.publish(msg if time.monotonic()-t<.28 else Twist())
+        time.sleep(.025)
+except KeyboardInterrupt:pass
+finally:pub.publish(Twist())

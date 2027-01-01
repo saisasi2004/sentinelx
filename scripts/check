@@ -1,0 +1,50 @@
+#!/usr/bin/python3
+"""Check the computer before a build, or a running SentinelX stack.
+
+  scripts/check         operating system, packages, Python dependencies, GPU and port
+  scripts/check live    topic rates and the single /cmd_vel publisher (source install/setup.bash first)
+Nothing is installed or changed.
+"""
+import importlib.util,os,shutil,socket,subprocess,sys,time
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1];bad=0
+def line(ok,what,detail='',fix=''):
+    global bad;bad+=not ok
+    print(('ok    ' if ok else 'FIX   ')+what+(' · '+detail if detail else '')+('' if ok or not fix else '\n        '+fix))
+
+def computer():
+    release=dict(l.split('=',1) for l in Path('/etc/os-release').read_text().splitlines() if '=' in l)
+    line(release.get('VERSION_ID','').strip('"')=='24.04','Ubuntu 24.04',release.get('PRETTY_NAME','').strip('"'))
+    line(Path('/opt/ros/jazzy/setup.bash').exists(),'ROS 2 Jazzy',fix='https://docs.ros.org/en/jazzy/Installation/Ubuntu-Install-Debs.html')
+    gz=shutil.which('gz');version=subprocess.run(['gz','sim','--versions'],capture_output=True,text=True).stdout.split() if gz else []
+    line(any(v.startswith('8.') for v in version),'Gazebo Harmonic (gz sim 8)',' '.join(version))
+    need={'ros-jazzy-'+k for k in ('ros-gz-sim','ros-gz-bridge','navigation2','nav2-bringup','slam-toolbox','robot-state-publisher','cv-bridge','ament-cmake-pytest')}|{'python3-opencv','python3-numpy','python3-yaml','python3-pil','python3-colcon-common-extensions'}
+    have=set(subprocess.run(['dpkg-query','-W','-f=${Package} ${Status}\n'],capture_output=True,text=True).stdout.replace(' install ok installed','').split())
+    missing=sorted(need-have);line(not missing,'System packages',f'{len(need)-len(missing)} of {len(need)} installed','sudo apt install '+' '.join(missing))
+    sys.path.insert(0,str(ROOT/'.deps'))
+    missing=[m for m in ('fastapi','uvicorn','websockets') if not importlib.util.find_spec(m)];line(not missing,'Web dependencies',', '.join(missing),'scripts/dependencies')
+    line(any(Path('/dev/dri').glob('renderD*')),'GPU render device','needed for the simulated camera and LiDAR')
+    line((os.cpu_count() or 0)>=8,'Processor threads',f'{os.cpu_count()}, one stack uses about four')
+    with socket.socket() as s:line(s.connect_ex(('127.0.0.1',8080))!=0,'Port 8080 is free',fix='Stop the other program, or launch with port:=8090')
+
+def live():
+    import rclpy
+    from rclpy.qos import qos_profile_sensor_data as sensor
+    from sensor_msgs.msg import LaserScan,CameraInfo,Imu
+    from nav_msgs.msg import Odometry
+    from rosgraph_msgs.msg import Clock
+    from sentinelx_interfaces.msg import MissionState,SafetyStatus,DetectionArray
+    rclpy.init();n=rclpy.create_node('sentinel_check');count={}
+    for typ,topic,low in ((Clock,'/clock',50),(LaserScan,'/scan',6),(Odometry,'/odom',20),(Imu,'/imu',20),(CameraInfo,'/camera/camera_info',4),(DetectionArray,'/sentinel/detections',3),(SafetyStatus,'/sentinel/safety',15),(MissionState,'/sentinel/state',8)):
+        count[topic]=[0,low];n.create_subscription(typ,topic,lambda m,t=topic:count[t].__setitem__(0,count[t][0]+1),sensor)
+    end=time.monotonic()+2
+    while time.monotonic()<end:rclpy.spin_once(n,timeout_sec=.05)
+    for c in count.values():c[0]=0
+    start=time.monotonic()
+    while time.monotonic()-start<5:rclpy.spin_once(n,timeout_sec=.05)
+    span=time.monotonic()-start
+    for t,(c,low) in count.items():line(c/span>=low,t,f'{c/span:.1f} Hz, at least {low} expected')
+    owners=[p.node_name for p in n.get_publishers_info_by_topic('/cmd_vel')];line(owners==['safety'],'One /cmd_vel publisher',', '.join(owners) or 'none')
+    rclpy.shutdown()
+live() if sys.argv[1:]==['live'] else computer() if not sys.argv[1:] else sys.exit(__doc__)
+sys.exit(bool(bad))

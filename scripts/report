@@ -1,0 +1,58 @@
+#!/usr/bin/python3
+"""Write the measured parts of docs/test-report.md and docs/benchmark.md from saved results.
+
+  scripts/report      reads runs/acceptance/*.json, runs/benchmark/results.json and the colcon test results
+Text between the 'results' markers is replaced. Everything else in the two files is written by hand.
+"""
+import datetime,json,re,sys,xml.etree.ElementTree as ET
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
+
+def put(name,key,text):
+    p=ROOT/'docs'/name;s=p.read_text();pattern=re.compile(f'(<!-- {key} -->\n).*?(<!-- end {key} -->)',re.S)
+    if not pattern.search(s):sys.exit(f'{p} has no {key} markers')
+    p.write_text(pattern.sub(lambda m:m[1]+text.rstrip()+'\n'+m[2],s))
+def day(path):return datetime.datetime.fromtimestamp(path.stat().st_mtime).strftime('%Y-%m-%d %H:%M')
+def cell(x):return str(x).replace('|','\\|').replace('\n',' ')
+
+def acceptance():
+    files={p.stem:p for p in (ROOT/'runs/acceptance').glob('*.json')}
+    rows=['| Group | Result | Checks passed | Real-time factor | Finished |','| --- | --- | --- | --- | --- |'];detail=[]
+    for g,p in sorted(files.items()):
+        d=json.loads(p.read_text());ok=sum(c['passed'] for c in d['checks']);n=len(d['checks']);f=d['realtime_factor']
+        rows.append(f"| `{g}` | {'Pass' if ok==n and not d['error'] else '**Fail**'} | {ok} of {n} | {f'{f:.2f}' if f and f>0 else 'not measured'} | {day(p)} |")
+        detail.append(f'\n**{g}**\n')
+        detail+=[f"- {'Pass' if c['passed'] else '**Fail**'}: {cell(c['name'])}"+(f" ({cell(c['detail'])})" if c['detail'] not in ('',None) else '') for c in d['checks']]
+        if d['error']:detail.append('- **Error**: '+cell(d['error']))
+    put('test-report.md','acceptance','\n'.join(rows)+'\n\n### Every check\n'+'\n'.join(detail))
+
+def units():
+    total=bad=skipped=0;newest=None
+    for p in (ROOT/'build').glob('*/test_results/**/*.xml'):
+        try:r=ET.parse(p).getroot()
+        except ET.ParseError:continue
+        if r.tag not in ('testsuites','testsuite'):continue
+        for s in ([r] if r.tag=='testsuite' else r):
+            total+=int(s.get('tests',0));bad+=int(s.get('failures',0))+int(s.get('errors',0));skipped+=int(s.get('skipped',0))
+        newest=p
+    put('test-report.md','units',f'{total} tests, {bad} failures, {skipped} skipped. Last run {day(newest)}.' if total else 'Not run.')
+
+def benchmark():
+    p=ROOT/'runs/benchmark/results.json'
+    if not p.exists():put('benchmark.md','benchmark','Not run.');return
+    d=json.loads(p.read_text());out=[f"Run {day(p)}, {d['host']['jobs']} stacks at a time on {d['host']['cpu']} CPU threads. Mean ± standard deviation, n runs measured."]
+    names=dict(elapsed='Mission time, s',distance='Travel, m',error='Checkpoint error, m',localization_rmse='Truth RMSE, m',response='Incident response, s',recoveries='Recoveries',stops='Obstacle stops',contacts='Contacts',realtime_factor='Real-time factor')
+    for case,s in d['summary'].items():
+        modes=list(s);out+=[f'\n### Scenario `{case}`\n','| | '+' | '.join({'nav2':'Nav2','pid_baseline':'PID baseline'}[m] for m in modes)+' |','| --- |'+' --- |'*len(modes),
+            '| Successful runs | '+' | '.join(f"{round(s[m]['success']*s[m]['n'])} of {s[m]['n']}" for m in modes)+' |']
+        for k,label in names.items():
+            def show(v):
+                if not v or v.get('mean') is None:return 'not measured'
+                return f"{v['mean']:.2f}"+(f" ± {v['sd']:.2f}" if v.get('sd') is not None else '')+f" (n {v['n']})"
+            if any(s[m].get(k) for m in modes):out.append(f'| {label} | '+' | '.join(show(s[m].get(k)) for m in modes)+' |')
+    out+=['\n### Every run\n','| Mode | Scenario | Seed | Result | Time, s | Travel, m | Checkpoint error, m | Truth RMSE, m | Contacts | Real-time factor |','| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |']
+    f=lambda v,n=2:'not measured' if v is None else f'{v:.{n}f}'
+    for r in sorted(d['runs'],key=lambda r:(r['scenario'],r['mode'],r['seed'])):
+        out.append(f"| {r['mode']} | {r['scenario']} | {r['seed']} | {r['result']} | {f(r.get('elapsed'),0)} | {f(r.get('distance'),1)} | {f(r.get('error'))} | {f(r.get('localization_rmse'))} | {f(r.get('contacts'),0)} | {f(r.get('realtime_factor'))} |")
+    put('benchmark.md','benchmark','\n'.join(out))
+acceptance();units();benchmark();print('Updated docs/test-report.md and docs/benchmark.md')

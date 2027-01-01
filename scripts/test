@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Unit tests. They start no simulator and no servers.
+set -eo pipefail
+cd "$(dirname "$0")/.."
+source install/setup.bash
+colcon test --packages-select sentinelx_bringup --event-handlers console_cohesion+ "$@"
+colcon test-result --verbose

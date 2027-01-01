@@ -1,0 +1,19 @@
+#!/usr/bin/python3
+"""Give SLAM the free space that out-of-range rays prove.
+
+slam_toolbox discards infinite ranges, so cells straight ahead in a long aisle stay unknown.
+A ray with no return is clear up to the sensor limit. It is reported just past max_laser_range,
+where Karto traces free space without marking an obstacle or matching the point.
+"""
+from sentinelx.common import Component,SENSOR,run
+from sensor_msgs.msg import LaserScan
+import math
+class MappingScan(Component):
+    def __init__(self):
+        super().__init__('mapping_scan')
+        self.out=self.pub(LaserScan,'/sentinel/scan_mapping',SENSOR)
+        self.sub(LaserScan,'/scan',self.scan,SENSOR)
+    def scan(self,m):
+        m.ranges=[m.range_max-.03 if r==math.inf else r for r in m.ranges]
+        self.out.publish(m)
+run(MappingScan)
