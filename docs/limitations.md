@@ -4,6 +4,11 @@
 
 - **Simulation only.** No hardware test, no safety certification. Battery charge and charging are simulated.
 - **No sensor fusion.** Wheel odometry is the only odometry source. The IMU is shown but not fused.
+- **Changing the warehouse is not tested in the simulator yet.** The four new warehouses, the restart of Gazebo from the page and the
+  automatic *explore, then check* are written and have tests, but none of them has been run.
+- **Changing the warehouse restarts everything.** A live map that is not saved is lost, and the robot starts at its dock again. The
+  battery starts full.
+- **Every warehouse is flat and small.** Up to eight racks, because there are eight rack markers, and walls only along the axes.
 - **SLAM loop closing is off** because the rack rows look alike. This suits a building of this size.
 - **LiDAR sees one height.** Objects above or below about 12 to 18 cm are invisible to the safety arbiter and costmaps.
 - **Colour detection is simple.** It finds saturated red and yellow shapes under this lighting. It does not recognise
@@ -17,7 +22,8 @@
 - **Blockages are not identified.** The record says that LiDAR saw an obstacle, not what it was.
 - **The PID baseline drifts.** It uses wheel odometry alone, so its position error grows with distance. It must
   start at the origin.
-- **AMCL needs an initial pose** after each launch or map change. It does not relocalize globally by itself.
+- **AMCL needs a starting pose.** The mission gives it the launch pose, or the last trusted position after a map change. If neither is
+  certain, for example after a loss of position, set it in Mapping. It does not relocalize globally by itself.
 - **One robot and one operator.** The Command Center has no user accounts and must stay on localhost.
 - **Two ROS packages instead of 13.** See [architecture](architecture.md).
 - `sentinelx/survey.py` is a stand-alone survey tool from the earlier draft. The launch files do not use it.

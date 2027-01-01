@@ -10,7 +10,7 @@ external request.
 | View | Use |
 | --- | --- |
 | Mission Control | Live map, camera, state and patrol progress |
-| Mapping | Survey, explore, save, load and label maps, set the pose, edit waypoints, keepouts and the route |
+| Mapping | Load another warehouse and follow its exploration and check. Survey, explore, save, load and label maps, set the pose, edit waypoints, keepouts and the route |
 | Navigation | Go to a map point, a rack or a saved waypoint, see the planned path and costmaps, change the navigation mode |
 | Perception | Annotated camera and current detections |
 | Incidents | Search, sort, filter, evidence, history, acknowledge, resolve, CSV and JSON export |

@@ -1,0 +1,35 @@
+# One warehouse. Metres, and headings in degrees counterclockwise from east. See docs/maps.md for every key.
+id: islands-04
+name: Islands 04
+about: Eight racks turned sideways, standing back to back in four islands
+bounds: [-1.6, -4, 9.8, 4]
+spawn: [0, 0, 0]
+dock: [-1.32, 0, 0]
+zones:
+  Restricted: [-1.45, 3.0, -0.2, 3.9]
+  Loading: [-1.45, -3.9, 0.4, -2.6]
+  Staging: [8.3, -0.8, 9.7, 0.8]
+  Dock: [-1.5, -0.7, 0.35, 0.7]
+sign: [-0.8, 3.8, -90]
+# Centre of each rack and the heading its marker faces. R01 carries ArUco marker 1, and so on.
+racks: {R01: [2.5, 2.2, 180], R02: [3.5, 2.2, 0], R03: [6.5, 2.2, 180], R04: [7.5, 2.2, 0], R05: [7.5, -2.2, 0], R06: [6.5, -2.2, 180], R07: [3.5, -2.2, 0], R08: [2.5, -2.2, 180]}
+rack_size: [1.34, 1.0]
+# Where the robot stops to check each rack. Racks that face each other share a place and differ in heading.
+checkpoints: {R01: [1, 2.2, 0], R02: [5, 2.2, 180], R03: [5, 2.2, 0], R04: [9, 2.2, 180], R05: [9, -2.2, 180], R06: [5, -2.2, 0], R07: [5, -2.2, 180], R08: [1, -2.2, 0]}
+route: [R01, R02, R03, R04, R05, R06, R07, R08]
+# Places and lanes for the guided survey and the PID baseline. Nav2 plans on the explored map instead.
+nodes: {C0: [0, 0, 180], C1: [1, 0], C5: [5, 0], C9: [9, 0], N1: [1, 3.4], N5: [5, 3.4], N9: [9, 3.4], S1: [1, -3.4], S5: [5, -3.4], S9: [9, -3.4]}
+lanes:
+  - [C0, C1, C5, C9]
+  - [N1, N5, N9]
+  - [S1, S5, S9]
+  - [N1, R01, C1, R08, S1]
+  - [N5, R02, C5, R07, S5]
+  - [R02, R03]
+  - [R07, R06]
+  - [N9, R04, C9, R05, S9]
+survey: [R01, N5, N9, C9, S9, S1, C0]
+markers: {dock: 49, restricted: 40, package: 30}
+manifest: {'30': Staging}
+# No 'blocked' here: the centre lane is too wide for that crate.
+scenarios: {yellow: [9.35, -0.5], red: [0.3, 3.2], tagged: [2.6, 0.6], cart: [1.7, -2.6], pair: [9.35, -0.5]}

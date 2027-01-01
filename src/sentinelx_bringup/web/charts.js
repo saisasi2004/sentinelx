@@ -30,10 +30,13 @@ export function clearance(sectors){
   }).join('')+'<circle cx="70" cy="70" r="66" class="axis"/><path d="M70 62l6 14-6-3-6 3z" style="fill:var(--text)"/></svg>'
 }
 
+/** True for a rack that faces east or west, so its width runs north to south. The heading is in degrees. */
+export const turned=h=>h!=null&&Math.abs(Math.cos(h*Math.PI/180))>.7
 /** Facility thumbnail with the observation pose and, when known, the estimated target. */
 export function plan(f,r){
  const [a,b,c,d]=f.bounds,[w,h]=f.rack_size,Y=y=>d-y,[x,y]=r.pose,t=r.target
  return '<svg class="plan" viewBox="'+[a,0,c-a,d-b].join(' ')+'" role="img" aria-label="Observed from '+round(x)+', '+round(y)+' metres'+(t?', target estimated at '+t.map(round).join(', '):', target position unavailable')+'">'
-  +Object.values(f.racks).map(([u,v])=>'<rect x="'+(u-w/2)+'" y="'+(Y(v)-h/2)+'" width="'+w+'" height="'+h+'" rx=".06"/>').join('')
+  +Object.values(f.walls||{}).map(([u,v,p,q])=>'<rect x="'+u+'" y="'+Y(q)+'" width="'+(p-u)+'" height="'+(q-v)+'"/>').join('')
+  +Object.values(f.racks).map(([u,v,face])=>{const [p,q]=turned(face)?[h,w]:[w,h];return '<rect x="'+(u-p/2)+'" y="'+(Y(v)-q/2)+'" width="'+p+'" height="'+q+'" rx=".06"/>'}).join('')
   +(t?'<line x1="'+x+'" y1="'+Y(y)+'" x2="'+t[0]+'" y2="'+Y(t[1])+'"/><circle cx="'+t[0]+'" cy="'+Y(t[1])+'" r=".17" style="fill:var(--warn)"/>':'')+'<circle cx="'+x+'" cy="'+Y(y)+'" r=".17" style="fill:var(--accent)"/></svg><div class="legend"><span><b class="dot accent"></b>Robot</span>'+(t?'<span><b class="dot warn"></b>Estimated target</span>':'')+'</div>'
 }

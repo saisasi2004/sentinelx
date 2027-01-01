@@ -45,6 +45,15 @@ source install/setup.bash && ros2 launch sentinelx_bringup sentinelx.launch.py
 Gazebo and RViz open in their own windows, and the Command Center is at <http://127.0.0.1:8080>. The packaged map `west`
 loads by itself.
 
+There are five warehouses: `west`, `compact`, `rooms`, `islands` and `corner`. Load another one in **Mapping**, *Environment*,
+or start with it. Gazebo changes to it, the robot explores it, saves the map and then checks every checkpoint:
+
+```bash
+source install/setup.bash && ros2 launch sentinelx_bringup sentinelx.launch.py environment:=compact
+```
+
+This part is new and has not been run in the simulator yet, see the [test report](docs/test-report.md#not-run).
+
 Each window has a flag. Both are `true` unless you change them:
 
 ```bash
@@ -56,7 +65,7 @@ a slow computer. Press Ctrl+C in the terminal to stop everything.
 
 To drive the robot:
 
-1. In **Mapping**, choose *Use origin*, where the robot starts, then *Set pose*. The state changes to *Idle*.
+1. Wait until the state at the top right is *Idle*. The robot sets its start position by itself.
 2. In **Mission Control**, choose *Start patrol*.
 3. To give it something to find, choose *Pause*, then *End mission*. Open **Diagnostics**, apply the scenario `yellow` or
    `pair`, and start the patrol again.
@@ -81,7 +90,7 @@ See the [test report](docs/test-report.md) for what passed, what did not, and wh
 
 - [Architecture, state machine and safety chain](docs/architecture.md)
 - [Topics, commands, launch arguments, settings and web API](docs/reference.md)
-- [Map lifecycle, waypoints and keepouts](docs/maps.md)
+- [Warehouses, adding your own, map lifecycle, waypoints and keepouts](docs/maps.md)
 - [Tuning](docs/tuning.md)
 - [Benchmark method and results](docs/benchmark.md)
 - [Command Center](docs/command-center.md)

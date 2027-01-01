@@ -137,6 +137,20 @@ class Grid:
     def mask(self):
         """Cells where the robot centre may not go."""
         return self.field()>=99
+    def reachable(self,p,goals):
+        """The goals, as name to pose, that are free on this map and joined to p by floor wide enough for the robot."""
+        walk=((self.clearance>=.31)&~self.mask()).astype('uint8')
+        x,y=self.cell(p);rows,cols=np.nonzero(walk)
+        if not len(rows):return []
+        # The robot can stand a little closer to something than it would plan to. Start from the nearest free cell then.
+        near=np.hypot(cols-x,rows-y);i=near.argmin()
+        if near[i]*self.r>.5:return []
+        cv2.floodFill(walk,None,(int(cols[i]),int(rows[i])),2,flags=4)
+        out=[]
+        for name,g in goals.items():
+            u,v=self.cell(g)
+            if self.valid(g) and walk[v,u]==2:out.append(name)
+        return out
     def frontier(self,p,blacklist):
         walk=((self.clearance>=.32)&~self.mask()).astype('uint8')
         x,y=self.cell(p)

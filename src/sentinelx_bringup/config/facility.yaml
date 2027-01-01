@@ -1,4 +1,6 @@
 id: west-01
+name: West 01
+about: Eight racks in two rows along one centre aisle
 bounds: [-1.6, -4.5, 9.6, 4.5]
 spawn: [0, 0, 0]
 dock: [-1.32, 0, 0]

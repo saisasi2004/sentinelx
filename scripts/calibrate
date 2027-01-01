@@ -3,20 +3,21 @@
 import sys, math, yaml,cv2,json
 import numpy as np
 from pathlib import Path
-from sentinelx.control import transform
+from sentinelx.control import facing,transform
 from sentinelx.maps import validate
-from sentinelx.common import F
 root=Path(sys.argv[1])
 m=validate(root)
+f=json.loads((root/'revision.json').read_text())['facility']  # the warehouse this map was made in
 im=cv2.imread(str(root/'map.pgm'),0)[::-1]
 o=m['origin'];r=m['resolution']
 v,u=np.nonzero(im<50)
 cloud=np.array([transform(o,((x+.5)*r,(y+.5)*r,0))[:2] for x,y in zip(u,v)])
 errors={}
-for key,(x,y) in F['racks'].items():
- for face in [-1,1]:
-  pt=(x,y+face*F['rack_size'][1]/2)
-  errors[key+('_north' if face>0 else '_south')]=round(float(np.linalg.norm(cloud-pt,axis=1).min()),3)
+for key,(x,y,*h) in f['racks'].items():
+ # A rack listed with a heading can stand against a wall or another rack, so only its marked side can be seen.
+ for side in [1] if h else [1,-1]:
+  a=facing(f,key);half=side*f['rack_size'][1]/2;pt=(x+half*math.cos(a),y+half*math.sin(a))
+  errors[key+('_marked' if side>0 else '_back')]=round(float(np.linalg.norm(cloud-pt,axis=1).min()),3)
 print(json.dumps(errors,indent=2))
 print('median / max nearest occupied cell (m)',np.median(list(errors.values())),max(errors.values()))
 if max(errors.values())>.24:sys.exit('Registration requires inspection')

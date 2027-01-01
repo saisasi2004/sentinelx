@@ -14,6 +14,7 @@ if the computer has capacity: each stack needs about four CPU threads. Results a
 | Group | What it does |
 | --- | --- |
 | `launch` | Topic rates, no motion at startup, single velocity publisher, AMCL accuracy, goal refusal, cancellation, click-to-navigate |
+| `ready` | Nobody sets a position: the robot must be ready by itself after the launch and after loading a map |
 | `safety` | E-stop, reset, pause, resume, manual dead-man, frozen sensor bridge, killed arbiter |
 | `localization` | Kills AMCL during a patrol |
 | `nav2_crash` | Kills the Nav2 controller during a patrol |
@@ -33,6 +34,13 @@ Mapping is checked separately because it takes about five minutes:
 
 ```bash
 source install/setup.bash && scripts/acceptance survey explore
+```
+
+One more group loads two warehouses one after the other, `compact` and then `rooms`. It checks that Gazebo shows the right racks, and
+that the robot explores, saves, loads and then checks every checkpoint. It is new and has not been run yet:
+
+```bash
+source install/setup.bash && scripts/acceptance inspect
 ```
 
 Simulator truth is used only to score results, such as position error and time to rest.

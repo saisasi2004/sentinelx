@@ -18,6 +18,7 @@ from .common import *
 from .control import Graph,transform
 from .records import Ledger,summary
 from .maps import revision
+from .session import describe
 from .settings import SPEC
 
 class Link(Component):
@@ -104,12 +105,15 @@ def create_app(link,db,port):
     app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None)
     app.add_middleware(TrustedHostMiddleware,allowed_hosts=['127.0.0.1','localhost','testserver'])
     origins={f'http://{h}:{port}' for h in ['127.0.0.1','localhost']}
-    owner=None
+    owner=None;started=time.time()
     @app.middleware('http')
     async def guard(req:Request,call_next):
         if req.method!='GET' and (req.headers.get('origin') not in origins or req.headers.get('x-sentinel')!='local'):return Response(status_code=403)
         if int(req.headers.get('content-length','0'))>8192:return Response(status_code=413)
-        return await call_next(req)
+        res=await call_next(req)
+        # Without this a browser may keep showing an older page for hours. It still caches, but asks first.
+        res.headers.setdefault('Cache-Control','no-cache')
+        return res
     @app.get('/api/config')
     def config():
         graph=Graph(F)
@@ -121,7 +125,7 @@ def create_app(link,db,port):
                     revision(m.parent.name);meta=json.loads(m.read_text())
                     maps.append(dict(id=m.parent.name,label=labels.get(m.parent.name,''),created=meta['created'],resolution=meta['resolution'],origin=meta['origin'],packaged=root!=DATA/'maps'))
                 except (ValueError,KeyError,OSError):continue
-        return dict(facility={k:v for k,v in F.items() if k!='keepouts'},nodes=graph.nodes,edges=[[a,b] for a in graph.adj for b in graph.adj[a] if a<b],maps=sorted(maps,key=lambda m:-m['created']),parameters=SPEC,frontier=os.getenv('SX_FRONTIER','true')=='true')
+        return dict(facility={k:v for k,v in F.items() if k!='keepouts'},nodes=graph.nodes,edges=[[a,b] for a in graph.adj for b in graph.adj[a] if a<b],maps=sorted(maps,key=lambda m:-m['created']),parameters=SPEC,environments=describe(),environment=os.getenv('SX_ENVIRONMENT','west'),started=started,frontier=os.getenv('SX_FRONTIER','true')=='true')
     @app.get('/api/grid/{key}')
     def grid(key:str):
         if key not in link.grids:raise HTTPException(404)

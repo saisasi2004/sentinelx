@@ -301,6 +301,11 @@ See [benchmark method and results](benchmark.md).
 
 ## Not run
 
+- **Everything about changing the warehouse**, added after the results above: the four new warehouses, the restart of Gazebo from the
+  page, *explore, then check*, and the start through `session`. The code was only reviewed by reading. The unit tests and
+  acceptance results above are from the version before it. To check it, run `scripts/build`, `scripts/test` and
+  `scripts/acceptance launch ready inspect`.
+- **The start position that the robot sets by itself**, and the page that reloads after a restart. Also added later and only reviewed.
 - Real hardware, a screen reader, browsers other than Chrome, and touch on a physical device.
 - Patrols longer than a few minutes, and more than two laps.
 - More than one Command Center user at a time in the live system. The unit tests cover the ownership rule.

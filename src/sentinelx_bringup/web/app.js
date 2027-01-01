@@ -1,5 +1,5 @@
-import {mount,dispose,draw,resetGoal} from './map.js'
-import {bars,clearance,dots,plan} from './charts.js'
+import {mount,dispose,draw,resetGoal} from './map.js?v=2'
+import {bars,clearance,dots,plan} from './charts.js?v=2'
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)]
 const esc=x=>String(x??'—').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]))
 const fmt=(n,u='',d=2)=>Number.isFinite(n)?n.toFixed(d).replace(/^-(0\.?0*)$/,'$1')+u:'—'
@@ -12,7 +12,7 @@ const set=(k,v)=>{const el=$('#'+k);if(el&&el.textContent!==String(v))el.textCon
 const click=(id,fn)=>{let el=$('#'+id);if(el)el.onclick=fn}
 const get=async path=>{let r=await fetch('/api/'+path);if(!r.ok)throw Error('Could not load '+path);return r.json()}
 const pages={overview:['Mission Control','panels-top-left'],mapping:['Mapping','map'],navigation:['Navigation','navigation'],perception:['Perception','camera'],incidents:['Incidents','siren'],analytics:['Benchmark Lab','chart-no-axes-combined'],manual:['Manual drive','gamepad-2'],settings:['Diagnostics','sliders-horizontal']}
-let t={age:{}},cfg,records=[],runs=[],ws,request=0,retry=500,route='',freeze=false,raw=false,driving,point,notice,manual=false,granted=0,lastFrame,lastEvent,lastPacket=0,online=false,filter='',sort=['last',-1],page=0,site,corner,scenario=''
+let t={age:{}},cfg,records=[],runs=[],ws,request=0,retry=500,route='',freeze=false,raw=false,driving,point,notice,manual=false,granted=0,lastFrame,lastEvent,lastPacket=0,online=false,filter='',sort=['last',-1],page=0,site,corner,scenario='',moving
 const pending=new Map()
 function say(s){clearTimeout(notice);$('#notice').hidden=false;set('notice',s);notice=setTimeout(()=>$('#notice').hidden=true,4200)}
 function send(command,args={}){
@@ -20,31 +20,42 @@ function send(command,args={}){
  const id=++request
  if(command!=='drive')say('Requesting '+command+'…')
  const timer=setTimeout(()=>{pending.delete(id);say('No confirmation. Check robot state.')},6500)
- pending.set(id,{command,timer});ws.send(JSON.stringify({command,args,id}))
+ pending.set(id,{command,args,timer});ws.send(JSON.stringify({command,args,id}))
 }
 function connect(){
  ws=new WebSocket('ws://'+location.host+'/ws')
+ ws.onopen=()=>{if(lastPacket)refresh()}  // after a break the server may have another warehouse
  ws.onmessage=e=>{
   let m=JSON.parse(e.data)
   if('id'in m){
    let req=pending.get(m.id);if(!req)return
    pending.delete(m.id);clearTimeout(req.timer)
    if(m.ok&&req.command==='manual'){manual=true;granted=Date.now()}
+   if(m.ok&&req.command==='environment')moving={name:environments().find(e=>e.id===req.args.name)?.name,at:Date.now()}
    if(m.ok&&['label','site'].includes(req.command))refresh()
    if(req.command!=='drive'||!m.ok)say((m.ok?'Accepted · ':'Declined · ')+m.detail)
    return
   }
   const before=JSON.stringify(t.settings)
   lastPacket=Date.now();online=true;retry=500;t=m
-  if(JSON.stringify(t.settings)!==before){site=null;drafted();if($('#parameters'))for(const [k,v] of Object.entries(t.settings.settings))$('#parameters').elements[k].value=v}
+  if(JSON.stringify(t.settings)!==before){site=null;drafted();if(t.settings&&$('#parameters'))for(const [k,v] of Object.entries(t.settings.settings))$('#parameters').elements[k].value=v}
   // A status sent just before the switch can arrive after its confirmation.
   if(t.state?.state!=='MANUAL'&&Date.now()-granted>1500)manual=false
   if(t.events[0]?.[0]!==lastEvent){lastEvent=t.events[0]?.[0];refresh()}
   update()
  }
- ws.onclose=()=>{online=false;manual=false;release();update();setTimeout(connect,retry);retry=Math.min(9000,retry*1.7)}
+ ws.onclose=()=>{online=false;manual=false;release();update();setTimeout(connect,retry);retry=Math.min(moving?1500:9000,retry*1.7)}
 }
 const loaded=()=>JSON.parse(t.metrics?.metrics_json||'{}')
+const environments=()=>cfg?.environments||[]
+const environmentOptions=()=>environments().map(e=>'<option value="'+esc(e.id)+'"'+(e.id===cfg.environment?' selected':'')+(e.ready?'':' disabled')+'>'+esc(e.name)+(e.id===cfg.environment?' · loaded now':'')+'</option>').join('')||'<option value="">Restart SentinelX to see the list</option>'
+const steps={explore:'Explore the warehouse',save:'Save the map',load:'Load the map',locate:'Find the robot on it',patrol:'Check the checkpoints'}
+function about(){const e=environments().find(e=>e.id===$('#environment')?.value);html('about',e?esc(e.about)+(e.ready?'. '+e.checkpoints+' checkpoints.':''):'')}
+function progress(q){
+ const keys=Object.keys(steps),at=q.step==='done'?keys.length:keys.indexOf(q.step)
+ return (at<0?'':keys.map((k,i)=>row((i+1)+'. '+steps[k],i<at?'Done':i===at?'Running':'Waiting')).join(''))
+  +(q.map?row('Map',q.map):'')+(q.skipped?.length?row('Not reachable, skipped',q.skipped.join(', ')):'')+(q.note?'<p>'+esc(q.note)+'</p>':'')
+}
 const fresh=(name,limit=1.2)=>online&&t.age[name]<limit&&Date.now()-lastPacket<1500
 function theme(v){document.documentElement.classList.toggle('light',v==='light');$('#theme').innerHTML=icon(v==='light'?'moon':'sun');localStorage.theme=v;draw()}
 theme(localStorage.theme||'dark')
@@ -73,10 +84,10 @@ function render(){
   body='<div class="stats">'+stat('battery','Battery','battery-full')+stat('coverage','Coverage','route')+stat('incident','Open incidents','triangle-alert')+stat('safety','Safety','shield-check')+'</div><div class="workspace">'+renderMap()+'<div class="stack">'+camera()+robot()+'</div></div><div class="pair">'+card('Mission timeline','<div id="timeline"></div>')+card('Recent incidents','<div id="recent"></div>','<a href="#incidents" class="text">View all</a>')+'</div>'
  }
  if(['navigation','mapping'].includes(route)){
-  let tools=route==='mapping'?card('Map library','<div class="hstack"><select aria-label="Saved revision" id="rev">'+mapOptions()+'</select>'+btn('load','Load map')+'</div><p>Switch pipelines only when stationary. Start live mapping at the survey origin.</p><div class="hstack">'+btn('mapping','Start SLAM')+btn('survey','Guided survey')+btn('explore','Explore')+'</div><p>Pause to end exploration and save a new revision.</p><div class="hstack"><input id="name" aria-label="New map name" placeholder="Revision name" maxlength="48">'+btn('save','Save map')+'</div><div id="library"></div><div class="hstack"><input id="label" aria-label="Label for the selected map" placeholder="Label for selected map" maxlength="40">'+btn('relabel','Set label')+'</div>')+card('Initial pose',poseTool()+'<div class="actions">'+btn('origin','Use origin')+btn('initial','Set pose','','primary')+'</div><div id="metadata"></div>')+card('Site editor','<p>Select a map point, then stage an item. Nothing reaches the robot until you save.</p><div class="hstack"><input id="item" placeholder="Name, e.g. BayA" maxlength="24" aria-label="Item name">'+btn('addPoint','Add waypoint')+'</div><div class="hstack">'+btn('setCorner','Set first corner')+btn('addZone','Add keepout')+'</div><div class="hstack"><select id="stop-key" aria-label="Checkpoint to append"></select>'+btn('addStop','Append to route')+'</div><div id="draft"></div><div class="actions">'+btn('commit','Validate and save','','primary')+btn('discard','Discard')+'</div>'):
+  let tools=route==='mapping'?card('Environment','<p>Choose a warehouse. Gazebo opens again with it. The robot then explores it, saves the map and drives to every checkpoint by itself.</p><div class="hstack"><select aria-label="Environment" id="environment">'+environmentOptions()+'</select>'+btn('switch','Load environment','','primary')+'</div><p id="about"></p><div id="progress"></div><div class="actions">'+btn('inspect','Explore and check')+'</div><p>Use the second button to go on after a pause, or after <b>Start SLAM</b>.</p>')+card('Map library','<div class="hstack"><select aria-label="Saved revision" id="rev">'+mapOptions()+'</select>'+btn('load','Load map')+'</div><p>Switch pipelines only when stationary. Start live mapping at the survey origin.</p><div class="hstack">'+btn('mapping','Start SLAM')+btn('survey','Guided survey')+btn('explore','Explore')+'</div><p>Pause to end exploration and save a new revision.</p><div class="hstack"><input id="name" aria-label="New map name" placeholder="Revision name" maxlength="48">'+btn('save','Save map')+'</div><div id="library"></div><div class="hstack"><input id="label" aria-label="Label for the selected map" placeholder="Label for selected map" maxlength="40">'+btn('relabel','Set label')+'</div>')+card('Initial pose',poseTool()+'<div class="actions">'+btn('origin','Use origin')+btn('initial','Set pose','','primary')+'</div><div id="metadata"></div>')+card('Site editor','<p>Select a map point, then stage an item. Nothing reaches the robot until you save.</p><div class="hstack"><input id="item" placeholder="Name, e.g. BayA" maxlength="24" aria-label="Item name">'+btn('addPoint','Add waypoint')+'</div><div class="hstack">'+btn('setCorner','Set first corner')+btn('addZone','Add keepout')+'</div><div class="hstack"><select id="stop-key" aria-label="Checkpoint to append"></select>'+btn('addStop','Append to route')+'</div><div id="draft"></div><div class="actions">'+btn('commit','Validate and save','','primary')+btn('discard','Discard')+'</div>'):
   card('Destination',poseTool()+'<div class="actions">'+btn('goal','Send goal','navigation','primary')+btn('cancel','Cancel')+'</div><p>Or go to a checkpoint. The PID baseline accepts checkpoints only.</p><div class="hstack"><select aria-label="Named destination" id="waypoint"></select>'+btn('waypointGo','Go')+'</div><div id="feedback"></div>')+card('Navigation mode','<div class="hstack"><select aria-label="Navigation revision" id="rev">'+mapOptions()+'</select>'+btn('load','Nav2')+btn('pid','PID baseline')+'</div><p>Changing mode ends the current run. Return to the origin before enabling odometry.</p>')
   body='<div class="workspace wide">'+renderMap()+'<div class="stack">'+tools+robot()+'</div></div>'
-  Object.assign(actions,{relabel:()=>send('label',{revision:$('#rev').value,label:$('#label').value.trim()}),
+  Object.assign(actions,{switch:()=>{const k=$('#environment').value,e=environments().find(e=>e.id===k);if(e&&confirm('Load '+e.name+'? This simulation ends and Gazebo opens again with the new warehouse. A live map that is not saved is lost.'))send('environment',{name:k})},inspect:()=>send('inspect'),relabel:()=>send('label',{revision:$('#rev').value,label:$('#label').value.trim()}),
    addPoint:()=>stage('waypoints',()=>[...point,(+$('#angle').value||0)*Math.PI/180]),
    setCorner:()=>{if(!point)return say('Select a point on the map');corner=point;say('First corner set. Select the opposite corner.')},
    addZone:()=>{if(!corner)return say('Set the first corner');stage('keepouts',()=>[0,1].map(i=>Math.min(corner[i],point[i])).concat([0,1].map(i=>Math.max(corner[i],point[i]))));corner=null},
@@ -117,6 +128,7 @@ function render(){
  }
  if($('#cases'))$('#cases').onchange=e=>{scenario=e.target.value;populate()}
  if($('#rev'))$('#rev').onchange=library
+ if($('#environment'))$('#environment').onchange=about
  if($('#filters'))$('#filters').onsubmit=e=>{e.preventDefault();page=0;filter=String(new URLSearchParams(new FormData(e.target)));list()}
  for(let b of $$('.drive button')){
   b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);hold(b.id)}
@@ -128,7 +140,7 @@ function render(){
   if(r)detail(r)
   else for(const [key,[x,y]] of Object.entries(cfg.nodes))if(Math.hypot(p[0]-x,p[1]-y)<.26)say(key+' · '+x+', '+y+' m')
  },{Heatmap:route==='analytics',LiDAR:route!=='analytics',Trajectory:route!=='analytics'})
- populate();library();drafted();update();window.scrollTo(0,0)
+ populate();library();about();drafted();update();window.scrollTo(0,0)
 }
 function parameters(){
  const groups={}
@@ -191,9 +203,12 @@ function update(){
  const title=x=>x?x.toLowerCase().replaceAll('_',' ').replace(/^\w/,v=>v.toUpperCase()):'—'
  set('status',live?(a.state==='E_STOP'?'E-stop':title(s.state)):online?'Waiting':'Offline')
  $('#status').className=!live?'warn':!good||s.state==='FAULT'?'bad':s.state==='PAUSED'?'warn':'good'
- set('facility','West 01   /   '+(l.revision||'No map'))
+ const told=loaded(),auto=told.inspection||{}
+ if(moving&&Date.now()-moving.at>90000)moving=null
+ const young=Date.now()/1000-cfg?.started<60  // the server runs, the rest may still be starting
+ set('facility',(cfg?.facility.name||'SentinelX')+'   /   '+(l.revision||'No map'))
  set('mode','Simulation   /   '+({mapping:'SLAM mapping',nav2:'Nav2 patrol',pid_baseline:'PID baseline'}[s.mode]||'Waiting for ROS'))
- let warning=!live?'Telemetry unavailable. Check the ROS launch and bridge.':a.state==='E_STOP'?'Emergency stop latched. Reset in Diagnostics.':s.state==='FAULT'?s.reason:!l.healthy?'Localization pending. Open Mapping to set the initial pose.':a.state==='SENSOR_FAULT'||a.state==='STOP'?a.reason:''
+ let warning=moving?'Loading '+moving.name+'. Gazebo closes and opens again, then the robot starts exploring.':!live?online&&young?'SentinelX is starting. This can take a minute.':'Telemetry unavailable. Check the ROS launch and bridge.':a.state==='E_STOP'?'Emergency stop latched. Reset in Diagnostics.':s.state==='FAULT'?s.reason:!l.healthy?steps[auto.step]?steps[auto.step]+'. The robot does this by itself.':told.placing||s.state==='INITIALIZING'?'Getting ready. The robot finds its start position by itself.':'Localization pending. Open Mapping to set the initial pose.':a.state==='SENSOR_FAULT'||a.state==='STOP'?a.reason:''
  $('#alert').hidden=!warning;set('alert',warning)
  const resume=s.state==='PAUSED'&&s.run_id
  const start=$('#start')
@@ -206,15 +221,16 @@ function update(){
   $('#end').hidden=!live||!resume;$('#pause').hidden=!$('#end').hidden
   $('#home').disabled=!good||s.mode==='mapping'||(!rest&&s.state!=='PATROLLING')
  }
- for(let id of ['load','mapping','save','pid','initial','manual','spawn','low','waypointGo','goal','survey','explore','commit','apply','relabel']){
+ for(let id of ['switch','inspect','load','mapping','save','pid','initial','manual','spawn','low','waypointGo','goal','survey','explore','commit','apply','relabel']){
   const el=$('#'+id);if(!el)continue
-  el.disabled=!live||!rest||(['survey','explore','save'].includes(id)&&s.mode!=='mapping')||(['initial','commit'].includes(id)&&s.mode!=='nav2')||(id==='commit'&&!!s.run_id)||(id==='explore'&&!cfg.frontier)||(id==='waypointGo'&&s.mode==='mapping')||(id==='goal'&&s.mode==='pid_baseline')
+  el.disabled=!live||!rest||(['survey','explore','save','inspect'].includes(id)&&s.mode!=='mapping')||(id==='inspect'&&!!steps[auto.step])||(id==='switch'&&!!moving)||(['initial','commit'].includes(id)&&s.mode!=='nav2')||(id==='commit'&&!!s.run_id)||(id==='explore'&&!cfg.frontier)||(id==='waypointGo'&&s.mode==='mapping')||(id==='goal'&&s.mode==='pid_baseline')
  }
  const named=$('#waypoint'),keys=Object.keys(places())
  if(named&&named.dataset.keys!==keys.join()){const was=named.value;named.dataset.keys=keys.join();named.innerHTML=options(keys);if(keys.includes(was))named.value=was}
  for(let b of $$('.drive button'))b.disabled=!manual||!live
  const why=!live||!['mapping','navigation','settings','manual'].includes(route)?'':!rest?'Pause the robot to use the controls that are off.':resume&&route==='mapping'?'End the paused mission to edit the site.':''
  if($('#why')){$('#why').hidden=!why;set('why',why)}
+ html('progress',live?progress(auto):'')
  set('battery',fresh('battery',2)?fmt(t.battery.percentage*100,'%',0):'—')
  set('batteryHint',t.battery?.charging?'Charging':'Simulated charge')
  if($('#loaded')){const q=loaded();set('loaded',fresh('metrics',2)&&q.loaded?'Loaded now: '+q.loaded+', seed '+q.loaded_seed:'Loaded scenario unknown')}
@@ -281,7 +297,11 @@ function populate(){
  }
 }
 async function refresh(){
- try{[records,runs,cfg]=await Promise.all([get('records/incidents'),get('records/runs'),get('config')]);populate()
+ const before=cfg?.started
+ try{[records,runs,cfg]=await Promise.all([get('records/incidents'),get('records/runs'),get('config')])
+  // The server was started again, perhaps with another warehouse or a newer page.
+  if(before&&cfg.started!==before){location.reload();return}
+  populate()
   if($('#rev')){const was=$('#rev').value;html('rev',mapOptions());if(was)$('#rev').value=was;library()}
  }catch{say('Local records unavailable')}
 }

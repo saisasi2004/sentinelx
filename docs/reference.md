@@ -6,17 +6,20 @@
 
 | Argument | Default | Meaning |
 | --- | --- | --- |
+| `environment` | `west` | Warehouse: `west`, `compact`, `rooms`, `islands` or `corner`. Without a `revision` of its own, any other than `west` is explored first and then checked |
+| `explore` | `false` | Explore first and then check the checkpoints, also in `west` |
+| `locate` | `true` | Gives AMCL the position by itself when it is certain: the launch pose, or the place the robot had before another map was loaded |
 | `navigation_mode` | `nav2` | `nav2`, `mapping` or `pid_baseline`. Falls back to `mapping` if there is no saved map |
 | `revision` | `west` | Map revision to load |
 | `map` | empty | Alternative to `revision`: the path of a registered `map.yaml` |
-| `scenario` | `clear` | `clear`, `yellow`, `red`, `tagged`, `pair`, `blocked` or `cart` |
+| `scenario` | `clear` | `clear`, `yellow`, `red`, `tagged`, `pair`, `blocked` or `cart`. `islands` has no `blocked`, `corner` has no `cart` |
 | `seed` | `7` | Moves the scenario prop by up to 8 cm and seeds Gazebo noise |
 | `x`, `y`, `yaw` | `0` | Spawn pose. Mapping requires the origin |
 | `gazebo` | `true` | Opens the Gazebo window. The simulator itself always runs |
 | `rviz` | `true` | Opens RViz with the map, costmap, paths, LiDAR and camera |
 | `web`, `port` | `true`, `8080` | Command Center on `127.0.0.1` |
-| `world` | `west` | `west` generates the packaged warehouse. Otherwise the path of an SDF file |
-| `config` | `facility.yaml` | Site description: racks, zones, route, markers and scenarios |
+| `world` | `west` | `west` generates the chosen warehouse. Otherwise the path of an SDF file |
+| `config` | `facility.yaml` | Path of your own site description, instead of `environment` |
 | `data_dir` | `~/.local/share/sentinelx` | Database, evidence, maps and settings |
 | `frontier` | `true` | Allows frontier exploration in mapping mode |
 
@@ -39,6 +42,8 @@ scripts/command start '{"loop": true}'
 | `manual`, `drive` | `v` up to 0.16 m/s, `w` up to 0.75 rad/s | Stopped, then repeated at least every 0.32 s |
 | `initial` | `pose` | Stopped, `nav2` mode |
 | `mode` | `mode`, `revision` | Stopped. Mapping and the PID baseline require the origin |
+| `environment` | `name` | Stopped, and started with `sentinelx.launch.py`. Ends this simulation and starts the named warehouse |
+| `inspect` | | Stopped, mapping mode. Explore, save, load, find the position, patrol |
 | `survey`, `explore`, `save` | `revision` for `save` | Mapping mode |
 | `scenario` | `kind`, `seed` | Stopped |
 | `configure` | Any of the settings below | Stopped |
@@ -101,7 +106,7 @@ All requests must use the host `127.0.0.1` or `localhost`. WebSocket and POST re
 
 | Request | Returns |
 | --- | --- |
-| `GET /api/config` | Facility, graph, maps and parameter limits |
+| `GET /api/config` | Facility, graph, maps, environments and parameter limits |
 | `GET /api/grid/{map,global,local}` | Map or costmap cells |
 | `GET /api/camera/{raw,annotated}` | Latest JPEG |
 | `GET /api/image/{id}.jpg` | Evidence photograph |

@@ -15,7 +15,7 @@ class Stack:
         from .common import rclpy,Node
         if self.owned():raise RuntimeError(f"Domain {os.environ['ROS_DOMAIN_ID']} is in use by another test stack")
         self.log=open(log,'w')
-        args=dict(dict(gazebo='false',rviz='false'),**args)  # no windows in tests
+        args=dict(dict(gazebo='false',rviz='false',locate='false'),**args)  # no windows, and each test sets the position itself
         # A harness killed from outside must not leave a simulator behind.
         self.process=subprocess.Popen(['ros2','launch','sentinelx_bringup','sentinelx.launch.py',f'data_dir:={data}',*[f'{k}:={v}' for k,v in args.items()]],stdout=self.log,stderr=subprocess.STDOUT,start_new_session=True)
         rclpy.init()

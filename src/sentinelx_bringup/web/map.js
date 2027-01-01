@@ -1,3 +1,4 @@
+import {turned} from './charts.js?v=2'
 const $=s=>document.querySelector(s)
 const grids={},layers={Reference:true,Occupancy:true,Checkpoints:true,Graph:false,Trajectory:true,Plan:true,LiDAR:true,Global:false,Local:false,Keepouts:true,Incidents:true,Heatmap:false}
 let zoom=1,pan=[0,0],follow=false,drag,alpha=.5,observer,frame,paint,canvas,read,select,goal,project
@@ -82,10 +83,11 @@ function render(t,cfg,records,site,corner){
    rect(x,y,u,v,col+'18',col+'66')
    if(k>24)label(name,(x+u)/2,(y+v)/2,col,k<34?9:11)
   }
-  for(const [name,[x,y]] of Object.entries(f.racks)){
-   const [rw,rh]=f.rack_size
+  for(const [x,y,u,v] of Object.values(f.walls||{}))rect(x,y,u,v,color('muted')+'66',color('muted'),1)
+  for(const [name,[x,y,h]] of Object.entries(f.racks)){
+   const side=turned(h),[rw,rh]=side?[...f.rack_size].reverse():f.rack_size
    rect(x-rw/2,y-rh/2,x+rw/2,y+rh/2,color('rack'),color('dot'),4)
-   for(let v of [-.39,.39])line([[x-rw*.41,y+v],[x+rw*.41,y+v]],color('dot'),2)
+   for(let v of [-.39,.39])line(side?[[x+v,y-rh*.41],[x+v,y+rh*.41]]:[[x-rw*.41,y+v],[x+rw*.41,y+v]],color('dot'),2)
    if(k>19)label(name,x,y,color('text'),k<32?10:12)
   }
  }

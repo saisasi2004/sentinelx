@@ -1,5 +1,5 @@
 """State machine rules with the pipeline, Gazebo fixtures and Nav2 replaced. Live behavior is in scripts/acceptance."""
-import json,math
+import json,math,shutil
 import pytest,rclpy
 from sentinelx import mission as M
 from sentinelx.common import F,pose,wall
@@ -329,3 +329,86 @@ def test_wedged_robot_drives_straight_out_before_it_turns(m):
     m.nav.status='canceled';tick(m,8);assert m.state=='RECOVERY'
     sent=[];m.send=lambda k,v,w:sent.append((k,round(v,2),w));tick(m,3);assert set(sent)=={('recovery',-.08,0)}
     m.scan=scan(.9);tick(m,30);assert m.state=='RETURNING_TO_BASE' and m.metrics['recoveries']==1
+
+class TestInspection:
+    """Load a warehouse, explore it first, then check its checkpoints."""
+    @pytest.fixture
+    def live(self,m,monkeypatch):
+        monkeypatch.setenv('SX_ENVIRONMENT','rooms');m.mode='mapping';m.state='MAPPING'
+        def saved(name):d=M.DATA/'maps'/name;d.mkdir(parents=True);(d/'revision.json').write_text('{}');return str(d)
+        monkeypatch.setattr(M,'save',saved);yield m
+        for d in (M.DATA/'maps').glob('rooms-*'):shutil.rmtree(d)
+    def go(self,m,count=1):
+        for _ in range(count):
+            if m.job:m.job.result(5)
+            m.inspection.next=0.;tick(m)
+    def test_explores_saves_loads_locates_and_then_checks(self,live):
+        m=live;q=m.inspection;grid=m.loc.grid;sent=[]
+        assert ask(m,'inspect').accepted;self.go(m);assert m.state=='EXPLORING' and q.step=='explore' and not m.run_id
+        m.transition('MAPPING','No reachable confident frontier');self.go(m);assert q.step=='save'
+        self.go(m,2);assert q.map=='rooms-1' and q.step=='load'
+        m.loc.p=(1.,.5,.2);self.go(m,2);assert q.step=='locate' and (m.mode,m.rev)==('nav2','rooms-1')
+        # East of x = 6 the map is unknown, so R04 and R05 cannot be reached.
+        grid.a[:,int(7.6/.05):]=-1;m.loc.grid=type(grid)(occupancy(grid.a,origin=(-1.6,-4.5,0)))
+        m.loc.initial=type('P',(),dict(get_subscription_count=lambda s:1,publish=lambda s,x:sent.append(M.xy(x.pose.pose))))()
+        self.go(m);assert sent and sent[0]==pytest.approx((1.,.5,.2)) and q.step=='locate'
+        m.loc.p=(1.,0.,0.);self.go(m);assert q.step=='patrol';self.go(m)
+        assert m.state=='PATROLLING' and m.route==['R01','R02','R03','R06','R07','R08'] and q.skipped==['R04','R05']==m.metrics['skipped']
+        m.transition('MISSION_COMPLETE','Patrol complete');m.finish_run('success');self.go(m)
+        assert q.step=='done' and 'Checked 6 of 8' in q.note
+    def test_explores_on_when_time_ran_out_before_every_checkpoint_was_seen(self,live):
+        m=live;q=m.inspection;grid=m.loc.grid;ask(m,'inspect');self.go(m)
+        a=grid.a.copy();a[:,int(7.6/.05):]=-1;m.loc.grid=type(grid)(occupancy(a,origin=(-1.6,-4.5,0)))
+        for n in (1,2):m.halt('MAPPING','Exploration deadline');self.go(m,2);assert m.state=='EXPLORING' and q.rounds==n
+        m.halt('MAPPING','Exploration deadline');self.go(m);assert q.step=='save'
+    def test_a_time_limit_does_not_matter_once_every_checkpoint_is_seen(self,live):
+        m=live;ask(m,'inspect');self.go(m);m.halt('MAPPING','Exploration deadline');self.go(m);assert m.inspection.step=='save'
+    def test_the_next_map_gets_a_new_name(self,live):
+        M.save('rooms-1');assert live.inspection.free_name()=='rooms-2'
+    def test_waits_while_nav2_starts(self,live):
+        m=live;m.nav.ready=False;ask(m,'inspect');self.go(m,3)
+        assert m.inspection.step=='explore' and m.state=='MAPPING' and 'activating' in m.inspection.note
+        m.nav.ready=True;self.go(m);assert m.state=='EXPLORING'
+    def test_gives_up_with_the_reason(self,live):
+        m=live;m.nav.ready=False;ask(m,'inspect');m.inspection.since-=1000;self.go(m)
+        assert m.inspection.step=='stopped' and 'activating' in m.inspection.note
+    def test_the_operator_can_take_over_and_go_on(self,live):
+        m=live;ask(m,'inspect');self.go(m);assert ask(m,'pause').accepted;self.go(m)
+        assert m.state=='PAUSED' and m.inspection.step=='stopped'
+        assert ask(m,'inspect').accepted;self.go(m);assert m.state=='EXPLORING' and m.inspection.step=='explore'
+    def test_goes_on_after_a_short_sensor_loss_but_not_after_an_emergency_stop(self,live):
+        m=live;ask(m,'inspect');self.go(m);m.halt('PAUSED','Lost camera');self.go(m)
+        assert m.state=='EXPLORING' and m.inspection.losses==1
+        m.halt('PAUSED','Emergency stop latched');self.go(m);assert m.state=='PAUSED' and m.inspection.step=='stopped'
+    def test_needs_the_live_map(self,m):
+        r=ask(m,'inspect');assert not r.accepted and 'environment' in r.detail and not m.inspection.active
+
+def test_environment_request(m,monkeypatch,tmp_path):
+    file=tmp_path/'session'/'environment.json'
+    assert 'sentinelx.launch.py' in ask(m,'environment',name='rooms').detail
+    monkeypatch.setenv('SX_SWITCH',str(file))
+    for bad in ('../west','/etc/passwd',None,['rooms']):assert not ask(m,'environment',name=bad).accepted and not file.exists()
+    m.state='PATROLLING';assert not ask(m,'environment',name='rooms').accepted and not file.exists()
+    m.state='IDLE';r=ask(m,'environment',name='rooms');assert r.accepted and json.loads(file.read_text())==dict(environment='rooms')
+
+class TestStartPosition:
+    """AMCL has no position of its own. The mission tells it where the robot stands, but only when that is certain."""
+    @pytest.fixture
+    def sent(self,m):
+        out=[];m.loc.initial=type('P',(),dict(get_subscription_count=lambda s:1,publish=lambda s,x:out.append(M.xy(x.pose.pose))))()
+        m.state='INITIALIZING';m.loc.p=None;return out
+    def test_launch_pose_is_given_once_the_map_is_there(self,m,sent):
+        grid=m.loc.grid;m.loc.grid=None;tick(m,3);assert m.state=='LOCALIZING' and not sent and m.known
+        m.loc.grid=grid;tick(m,3);assert sent==[pytest.approx((0.,0.,0.))]
+        m.again=0.;tick(m);assert len(sent)==2,'repeated while AMCL is still starting'
+        m.loc.p=(0.,0.,0.);tick(m);assert m.state=='IDLE' and m.known is None
+        m.again=0.;tick(m,3);assert len(sent)==2
+    def test_no_guess_after_the_wheels_turned(self,m,sent):
+        m.loc.base=(.4,0.,0.);tick(m,3);assert m.state=='LOCALIZING' and not sent and m.known is None
+    def test_can_be_switched_off(self,m,sent):
+        m.locating=False;tick(m,3);assert m.state=='LOCALIZING' and not sent
+    def test_the_operator_has_the_last_word(self,m,sent):
+        tick(m,2);assert m.known;sent.clear();assert ask(m,'initial',pose=[2.,0.,0.]).accepted
+        m.again=0.;tick(m,3);assert sent==[pytest.approx((2.,0.,0.))] and m.known is None
+    def test_loading_a_map_keeps_the_place(self,m,sent):
+        m.state='IDLE';m.loc.p=(3.,0.,1.);assert ask(m,'mode',mode='nav2',revision='west').accepted and m.known==(3.,0.,1.)

@@ -1,6 +1,6 @@
 # Architecture
 
-SentinelX runs one differential-drive robot in one simulated warehouse. Autonomy uses only the robot's own
+SentinelX runs one differential-drive robot in one simulated warehouse at a time. Autonomy uses only the robot's own
 sensors. Simulator truth goes to one evaluation node, and nothing that node publishes is read by autonomy.
 
 ## Processes and data flow
@@ -37,6 +37,7 @@ flowchart LR
 
 | Process | File | Responsibility |
 | --- | --- | --- |
+| `session` | `sentinelx/session.py` | Runs all the others. Ends them and starts them again when another warehouse is loaded |
 | `mission` | `sentinelx/mission.py` | State machine, investigation, docking, records. Starts and supervises Nav2 |
 | `safety` | `sentinelx/safety.py`, `control.py` | Chooses one controller, checks every command, and is the only `/cmd_vel` publisher |
 | `drive_watchdog` | `bin/drive_watchdog` | Stops the wheels from the Gazebo side if `/cmd_vel` is silent for 0.28 s |
@@ -119,6 +120,18 @@ If Nav2 stops outside the goal tolerance, or gives up within 0.5 m of the goal, 
 at most twice, and then reports a fault.
 
 E-stop is latched in the arbiter. Reset needs healthy sensors and never restarts motion. Resume is a separate request.
+
+## Changing the warehouse
+
+`sentinelx.launch.py` starts only `session`, which runs `stack.launch.py` as a child. The command `environment` makes the
+mission check the name against the files that exist and write it to a private temporary file. `session` sees it, stops every
+process of its own stack and starts it again with the new file, in mapping mode. It recognises its processes by an
+environment variable, so it never touches another simulation. A browser can only send a name from the list, not a path.
+
+`sentinelx/inspection.py` then runs the steps *explore, save, load, find the position, check* through the same commands and checks as an
+operator. See [maps and warehouses](maps.md).
+
+## Restarts
 
 If Nav2 hangs or dies, the mission pauses and restarts that process group, at most three times in a row. This is
 needed in practice: FastDDS sometimes drops a lifecycle response at startup, which leaves the Nav2 lifecycle

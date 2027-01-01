@@ -48,6 +48,11 @@ class TestFrontier:
         a=np.zeros((180,224));a[:,110:113]=100;a[:,160:]=-1
         assert Grid(occupancy(a,origin=(-1.6,-4.5,0))).frontier((0,0,0),[]) is None
 
+def test_reachable_goals(facility):
+    a=np.zeros((180,224));a[:,110:113]=100;g=Grid(occupancy(a,origin=(-1.6,-4.5,0)));goals=dict(near=(2,0,0),behind=(6,0,0),wall=(3.95,0,0),outside=(50,0,0))
+    assert g.reachable((0,0,0),goals)==['near'] and g.reachable((6,0,0),goals)==['behind']
+    assert g.reachable((3.65,0,0),goals)==['near'],'a robot close to the wall still counts as on its side'
+
 @pytest.mark.parametrize('name',['../x','a/b','','.hidden','a'*49,None,'a b'])
 def test_revision_names(name):
     with pytest.raises(ValueError):valid_id(name)

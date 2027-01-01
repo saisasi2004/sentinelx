@@ -32,7 +32,13 @@ def test_pages_and_config(app):
     _,_,c=app
     for p in ('/','/app.js','/map.js','/charts.js','/style.css','/icons/map.svg'):assert c.get(p).status_code==200,p
     cfg=c.get('/api/config').json();assert cfg['parameters']['stop_clearance']['min']==.4 and 'R01' in cfg['nodes']
+    assert cfg['environment']=='west' and {'west','rooms'}<={e['id'] for e in cfg['environments'] if e['ready'] and e['name'] and e['checkpoints']} and cfg['started']>0
     assert {'route','scenarios','zones','racks','bounds','dock'}<=set(cfg['facility']) and 'keepouts' not in cfg['facility']
+
+def test_browser_asks_for_the_newest_page(app):
+    _,_,c=app
+    for p in ('/','/app.js','/map.js','/charts.js','/style.css','/api/config'):assert c.get(p).headers['cache-control']=='no-cache',p
+    assert c.get('/api/camera/raw').headers['cache-control']=='no-store'
 
 def test_foreign_host_and_origin_are_refused(app):
     link,_,c=app

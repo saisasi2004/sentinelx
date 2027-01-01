@@ -44,3 +44,14 @@ web page. It did not build, because the CMake cache pointed to a `libfastcdr` ve
 | Package tag lost at the end of an approach | Camera noise hid it for up to 7 frames at about 1 m, and the search turned away from the side where it was last seen | A 3×3 blur before detection (91 to 100 % of 586 recorded frames), and the search starts on the side of the last sighting |
 | Docking failed with "Dock range or pose invalid" | The moving cart had pushed the standing robot 0.9 m sideways. The wheels did not turn, so AMCL kept the old position and the app called it healthy | The mission compares LiDAR and map twice a second, finds the matching place within 1.6 m and corrects the position |
 | Robot pushed between two racks could not leave | It had no room to turn, and turning was the only thing it tried | It drives straight out first, then turns |
+
+**Other warehouses.** Four more warehouses, a list on the Mapping page to load one, and an automatic sequence: explore, save, load,
+find the position, check the checkpoints. Loading one restarts the simulation, because every node reads its warehouse at the start
+and odometry cannot be set back to zero. Written and reviewed by reading only. **Not built, run or tested yet.**
+
+**First try by the user, and what it showed**
+
+| Found | Cause | Fix |
+| --- | --- | --- |
+| The terminal repeated *KeepoutFilter: Failed to get costmap frame* five times a second, 1035 times in one run | AMCL waited for a start position, so the `map` frame did not exist. The page asked the user for it, although the app knows where it placed the robot | The mission gives AMCL the launch pose, or the last trusted position after a map change. Not run yet |
+| The box *Environment* was missing | The browser kept the old page, because the server sent no cache rule | Every answer now asks the browser to check for a newer version, and the page reloads when the server was started again. Not run yet |

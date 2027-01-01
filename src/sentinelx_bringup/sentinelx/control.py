@@ -27,6 +27,19 @@ def intrusion(p,f,margin=.32):
     return depth
 def permitted(p,f,margin=.32):return intrusion(p,f,margin)<=0
 
+def facing(f,rid):
+    """Heading in which a rack shows its marker. A rack listed without one faces the line y = 0."""
+    x,y,*h=f['racks'][rid]
+    return wrap(math.radians(h[0])) if h else -math.copysign(math.pi/2,y)
+def footprint(f,rid):
+    """Floor rectangle of a rack. rack_size is its width along the marked side, then its depth."""
+    x,y=f['racks'][rid][:2];u,v=f['rack_size']
+    if abs(math.cos(facing(f,rid)))>.7:u,v=v,u
+    return x-u/2,y-v/2,x+u/2,y+v/2
+def solids(f):
+    """Floor rectangles that are never free: racks and inner walls."""
+    return [*(footprint(f,k) for k in f['racks']),*f.get('walls',{}).values()]
+
 def sectors(scan):
     # Index 0 is forward, then every 45 degrees counterclockwise.
     r=np.array(scan.ranges,dtype=float)
@@ -199,6 +212,13 @@ class Graph:
         self.f=f
         self.nodes={}
         self.adj=defaultdict(dict)
+        self.solid=solids(f)
+        if 'lanes' in f:
+            # A surveyed layout of its own. Each lane links the places it lists, one after the other.
+            for k,(x,y,*h) in {**f['nodes'],**f['checkpoints']}.items():self.nodes[k]=(x,y,wrap(math.radians(h[0])) if h else 0.)
+            for lane in f['lanes']:
+                for a,b in zip(lane,lane[1:]):self.edge(a,b)
+            return
         for row,y in f['aisles'].items():
             for x in f['crossings']:self.nodes[row+str(x)]=(f["outer_x"][1] if x==8 else f["outer_x"][0] if x==0 and row!="C" else x,y,math.pi if row=='C' and not x else 0.)
         self.nodes['W']=(f['outer_x'][0],0.,-math.pi/2)
@@ -215,9 +235,7 @@ class Graph:
     def clear(self,a,b):
         for t in np.linspace(0,1,1+max(2,int(math.dist(a[:2],b[:2])/.04))):
             p=[a[i]+t*(b[i]-a[i]) for i in range(2)]
-            if not permitted(p,self.f):return False
-            u,v=self.f['rack_size']
-            if any(inside(p,(x-u/2,y-v/2,x+u/2,y+v/2),.32) for x,y in self.f['racks'].values()):return False
+            if not permitted(p,self.f) or any(inside(p,r,.32) for r in self.solid):return False
         return True
     def passes(self,a,b,obstacles,room=.42):
         """False when driving from a to b leads up to one of the obstacles. Moving away from one is allowed."""
@@ -241,3 +259,22 @@ class Graph:
             for b,d in self.adj[a].items():
                 if self.clear(self.nodes[a],self.nodes[b]) and self.passes(self.nodes[a],self.nodes[b],obstacles):heapq.heappush(q,(cost+d,b,path+[a]))
         return []
+
+def audit(f):
+    """What is wrong with a warehouse file, as short texts. An empty list means that it can be loaded."""
+    missing=[k for k in ('id','bounds','spawn','dock','zones','racks','rack_size','route','markers','manifest','scenarios') if k not in f]
+    if missing:return ['missing '+', '.join(missing)]
+    if 'Restricted' not in f['zones']:return ['zones needs Restricted']
+    try:g=Graph(f)
+    except KeyError as exc:return [f'unknown place or missing key {exc}']
+    # Only these have a marker picture, and the camera code knows no other rack markers.
+    bad=[f'rack {k} is not one of R01 to R08' for k in f['racks'] if k not in [f'R{i:02d}' for i in range(1,9)]]
+    free=lambda p:g.clear(p,p)
+    if list(f['spawn'])!=[0,0,0] or not free(f['spawn']):bad.append('spawn must be [0, 0, 0] with free floor around it')
+    if 'C0' not in g.nodes:bad.append('the dock needs the place C0 in front of it')
+    for k in f['route']:
+        if k not in g.nodes:bad.append(f'{k} has no checkpoint')
+        elif not free(g.nodes[k]):bad.append(f'checkpoint {k} is too close to something')
+    bad+=[f'lane {a} to {b} is blocked' for a in list(g.adj) for b in g.adj[a] if a<b and not g.clear(g.nodes[a],g.nodes[b])]
+    bad+=[f'scenario {k} is outside the free floor' for k,p in f['scenarios'].items() if not permitted(p,f)]
+    return bad

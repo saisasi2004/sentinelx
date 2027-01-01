@@ -262,6 +262,31 @@ def mapping(c,command,coverage):
 def survey(c):mapping(c,'survey',88)
 def explore(c):mapping(c,'explore',75)
 
+def ready(c):
+    """Nobody sets a position: after the launch, and after loading a map, the robot must find its place by itself."""
+    s=c.s
+    def found(name):
+        s.reach('IDLE',timeout=90);s.wait('pose',lambda:s.last['localization'].healthy,10);off=math.dist(s.last['localization'].pose[:2],s.truth[:2])
+        c.check(name,off<.15,f'{off:.3f} m from truth')
+    found('Ready after the launch');s.retry('goal',pose=[2.,0.,0.]);s.reach('MISSION_COMPLETE','FAULT',timeout=60)
+    s.retry('mode',mode='nav2',revision='west');s.reach('INITIALIZING','LOCALIZING',timeout=40);found('Ready after loading a map away from the start');c.touch_free()
+
+def inspect(c):
+    """Load two warehouses one after the other. Each must appear in Gazebo and be explored before anything is checked."""
+    s=c.s;status=lambda:json.loads(s.last['metrics'].metrics_json).get('inspection',{}) if 'metrics' in s.last else {}
+    from gz.msgs10.empty_pb2 import Empty
+    from gz.msgs10.scene_pb2 import Scene
+    from sentinelx.session import survey as warehouse
+    def whole(name):
+        f=warehouse(name);s.wait(name+' exploring',lambda:status().get('step')=='explore' and s.state=='EXPLORING',240)
+        ok,out=s.transport.request('/world/sentinel/scene/info',Empty(),Empty,Scene,5000);racks=sorted(m.name for m in out.model if m.name in f['racks']) if ok else []
+        c.check(f'Gazebo shows {name}',racks==sorted(f['racks']) and not any(m.name.startswith('R0') and m.name not in f['racks'] for m in out.model),racks)
+        s.wait(name+' end',lambda:status().get('step') in ('done','stopped'),1200);q=status()
+        c.check(f'{name} is explored, saved, loaded and checked',q['step']=='done',q['note'])
+        c.check(f'{name}: no checkpoint was skipped',not q['skipped'],q['skipped'])
+        c.check(f'{name}: the map is saved',(Path(c.data)/'maps'/q['map']/'revision.json').is_file(),q['map']);c.touch_free()
+    whole('compact');s.retry('environment',name='rooms');whole('rooms')
+
 def bumper(c):
     """Positive control: a crate dropped onto the chassis must be counted."""
     s=c.s;s.reach('IDLE',timeout=60);s.wait('instrument',lambda:s.contacts is not None,10);c.check('Zero before the crate',s.contacts==0)
@@ -301,13 +326,13 @@ def pushed(c):
     s.wait('on the way',lambda:s.state=='RETURNING_TO_BASE' and s.truth[0]<1.5,60);push(0,.5);docks('Docks after a push on the way home')
     s.retry('goal',pose=[1.,0.,3.14]);s.reach('MISSION_COMPLETE',timeout=60);s.retry('home');s.reach('DOCKING',timeout=60);push(0,-.5);docks('Docks after a push while docking')
 
-GROUPS=dict(pushed=(pushed,{}),launch=(launch,{}),safety=(safety,{}),localization=(localization,{}),handoff=(handoff,{}),modes=(modes,{}),nav2_crash=(nav2_crash,{}),
+GROUPS=dict(ready=(ready,dict(locate='true')),pushed=(pushed,{}),launch=(launch,{}),safety=(safety,{}),localization=(localization,{}),handoff=(handoff,{}),modes=(modes,{}),nav2_crash=(nav2_crash,{}),
     yellow=(yellow,dict(scenario='yellow')),red=(red,dict(scenario='red')),tagged=(tagged,dict(scenario='tagged')),pair=(pair,dict(scenario='pair')),
     blocked=(blocked,dict(scenario='blocked')),blocked_pid=(blocked_pid,dict(scenario='blocked',navigation_mode='pid_baseline')),
     cart=(cart,dict(scenario='cart')),battery=(battery,{}),bumper=(bumper,dict(navigation_mode='pid_baseline')),
     lost=(lost,dict(scenario='yellow')),persist=(persist,dict(scenario='yellow',web='true',port=8290)),
-    survey=(survey,dict(navigation_mode='mapping')),explore=(explore,dict(navigation_mode='mapping')))
-LONG={'survey','explore'}
+    survey=(survey,dict(navigation_mode='mapping')),explore=(explore,dict(navigation_mode='mapping')),inspect=(inspect,dict(environment='compact')))
+LONG={'survey','explore','inspect'}
 
 def one(name,domain,again=False):
     from sentinelx.harness import isolate,leave,Stack

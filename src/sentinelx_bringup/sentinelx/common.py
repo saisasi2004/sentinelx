@@ -11,7 +11,7 @@ import rclpy
 SHARE=Path(get_package_share_directory('sentinelx_bringup'))
 DATA=Path(os.getenv('SX_DATA',Path.home()/'.local/share/sentinelx'))
 F=yaml.safe_load(Path(os.getenv('SX_CONFIG',SHARE/'config/facility.yaml')).read_text())
-GEOMETRY=('id','bounds','dock','zones','racks','rack_size','aisles','crossings','outer_x','markers')
+GEOMETRY=('id','bounds','dock','zones','racks','rack_size','aisles','crossings','outer_x','markers','walls','sign')
 def surveyed(f=None):
     """What a saved map depends on. Routes, test scenarios and operator keepouts may change freely."""
     f=F if f is None else f

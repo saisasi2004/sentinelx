@@ -1,7 +1,9 @@
-"""Build the original West 01 world and its reference geometry from one survey."""
+"""Build a warehouse world and its reference geometry from one survey."""
 import math
 import random
+import re
 import xml.etree.ElementTree as ET
+from .control import facing
 
 def tag(parent, element, value=None, **attr):
     node = ET.SubElement(parent, element, **attr)
@@ -76,24 +78,30 @@ def generate(f,assets,spawn):
     a,b,c,d=f['bounds']
     steel='.18 .33 .46'
     wall='.68 .73 .78'
-    box(g,'floor',((a+c)/2,0,-.06),(c-a,d-b,.12),'.45 .49 .51')
-    for i,x in enumerate((a,c)):box(g,'end'+str(i),(x,0,1.6),(.1,d-b,3.2),wall)
+    box(g,'floor',((a+c)/2,(b+d)/2,-.06),(c-a,d-b,.12),'.45 .49 .51')
+    for i,x in enumerate((a,c)):box(g,'end'+str(i),(x,(b+d)/2,1.6),(.1,d-b,3.2),wall)
     for i,y in enumerate((b,d)):box(g,'wall'+str(i),((a+c)/2,y,1.6),(c-a,.1,3.2),wall)
+    # Lower than the outer walls, so the camera above still shows the robot behind them.
+    for name,(x,y,u,v) in f.get('walls',{}).items():box(g,'inner_'+name,((x+u)/2,(y+v)/2,.6),(u-x,v-y,1.2),wall)
     for name,(x,y,u,v) in f['zones'].items():
         box(g,name,((x+u)/2,(y+v)/2,.001),(u-x,v-y,.002),'.45 .22 .38' if name=='Restricted' else '.22 .48 .58',False)
-    for rid,(x,y) in f['racks'].items():
+    width,depth=f['rack_size']
+    for rid,(x,y,*_) in f['racks'].items():
         l=model(w,rid,x,y)
-        width,depth=f['rack_size']
-        box(l,'plinth',(0,0,.09),(width,depth,.18),steel)
+        h=facing(f,rid)
+        # The parts are laid out for a rack that faces north or south. One that faces east or west swaps both axes.
+        turn=(lambda u,v,z:(v,u,z)) if abs(math.cos(h))>.7 else (lambda u,v,z:(u,v,z))
+        box(l,'plinth',(0,0,.09),turn(width,depth,.18),steel)
         for side in [-1,1]:
-            for end in [-1,1]: box(l,f'post{side}_{end}',(side*(width/2-.04),end*(depth/2-.04),1.1),(.08,.08,2.2),steel)
+            for end in [-1,1]: box(l,f'post{side}_{end}',turn(side*(width/2-.04),end*(depth/2-.04),1.1),(.08,.08,2.2),steel)
         for j in range(3):
-            box(l,f'beam{j}',(0,0,.21+.75*j),(width,depth,.09),'.64 .36 .19')
-            for k in [-1,1]: box(l,f'pallet{j}_{k}',(.29*k,0,.48+.75*j),(.54,.83,.44),'.55 .42 .32')
-        marker(l,int(rid[1:]),0,-math.copysign(depth/2+.005,y),-math.copysign(math.pi/2,y),assets)
-    for name,x,y,yaw in [('dock',*f['dock']),('restricted',8.6,4.28,-math.pi/2)]:
+            box(l,f'beam{j}',(0,0,.21+.75*j),turn(width,depth,.09),'.64 .36 .19')
+            for k in [-1,1]: box(l,f'pallet{j}_{k}',turn(.29*k,0,.48+.75*j),turn(.54,.83,.44),'.55 .42 .32')
+        marker(l,int(rid[1:]),round((depth/2+.005)*math.cos(h),6),round((depth/2+.005)*math.sin(h),6),h,assets)
+    x,y,h=f.get('sign',(8.6,4.28,-90))
+    for name,x,y,yaw in [('dock',*f['dock']),('restricted',x,y,math.radians(h))]:
         l=model(w,name,x,y)
-        box(l,'panel',(0,0,.21),(.13,.54,.42) if name=='dock' else (.54,.13,.42),steel)
+        box(l,'panel',(0,0,.21),(.13,.54,.42) if abs(math.cos(yaw))>.7 else (.54,.13,.42),steel)
         marker(l,f['markers'][name],.07*math.cos(yaw),.07*math.sin(yaw),yaw,assets)
     robot=ET.parse(assets/'waffle.sdf').getroot()[0]
     x,y,h=spawn
@@ -107,3 +115,10 @@ def generate(f,assets,spawn):
     w.append(robot)
     ET.indent(root)
     return ET.tostring(root,encoding='unicode')
+
+def overview(f,text):
+    """The Gazebo window layout with its camera above the middle of this warehouse."""
+    a,b,c,d=f['bounds']
+    k=max((c-a)/11.2,(d-b)/9)  # 1 for West 01, which the layout file is written for
+    spot=f'<camera_pose>{(a+c)/2:.2f} {(b+d)/2-5.5*k:.2f} {11*k:.2f} 0 1.13 1.57</camera_pose>'
+    return re.sub('<camera_pose>.*?</camera_pose>',spot,text)

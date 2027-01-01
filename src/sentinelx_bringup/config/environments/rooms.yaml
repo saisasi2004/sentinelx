@@ -1,0 +1,39 @@
+# One warehouse. Metres, and headings in degrees counterclockwise from east. See docs/maps.md for every key.
+id: rooms-03
+name: Rooms 03
+about: A hall and two rooms behind inner walls, joined by three doorways
+bounds: [-1.6, -4, 8.4, 4]
+spawn: [0, 0, 0]
+dock: [-1.32, 0, 0]
+zones:
+  Restricted: [-1.45, 2.7, -0.45, 3.9]
+  Loading: [-1.45, -3.9, -0.35, -2.2]
+  Staging: [2.85, -3.85, 3.85, -2.6]
+  Dock: [-1.5, -0.7, 0.35, 0.7]
+sign: [-0.95, 3.8, -90]
+# Inner walls as [west, south, east, north]. The gaps between them are doorways 1.3 m wide.
+walls:
+  W1: [2.6, 2.5, 2.75, 3.95]
+  W2: [2.6, -1.2, 2.75, 1.2]
+  W3: [2.6, -3.95, 2.75, -2.5]
+  W4: [2.75, -0.08, 6.0, 0.08]
+  W5: [7.3, -0.08, 8.35, 0.08]
+# Centre of each rack and the heading its marker faces. R01 carries ArUco marker 1, and so on.
+racks: {R01: [0.6, 3.4, -90], R02: [4.6, 3.4, -90], R03: [7.8, 2.6, 180], R04: [7.8, -2.6, 180], R05: [4.6, -3.4, 90], R06: [0.6, -3.4, 90]}
+rack_size: [1.34, 1.0]
+# Where the robot stops to check each rack.
+checkpoints: {R01: [0.6, 1.9, 90], R02: [4.6, 1.9, 90], R03: [6.3, 2.6, 0], R04: [6.3, -2.6, 0], R05: [4.6, -1.9, -90], R06: [0.6, -1.9, -90]}
+route: [R01, R02, R03, R04, R05, R06]
+# Places and lanes for the guided survey and the PID baseline. Nav2 plans on the explored map instead.
+nodes: {C0: [0, 0, 180], H: [1.7, 0], N1: [1.7, 1.85], N2: [3.4, 1.85], N3: [6.3, 1.5], N4: [6.65, 0.6], S1: [1.7, -1.85], S2: [3.4, -1.85], S3: [6.3, -1.5], S4: [6.65, -0.6]}
+lanes:
+  - [C0, H]
+  - [N1, H, S1]
+  - [R01, N1, N2, R02, N3, R03]
+  - [N3, N4, S4, S3]
+  - [R06, S1, S2, R05, S3, R04]
+  - [R01, C0, R06]
+survey: [N1, R02, N3, S3, R05, S1, C0]
+markers: {dock: 49, restricted: 40, package: 30}
+manifest: {'30': Staging}
+scenarios: {yellow: [5.6, -1.5], red: [5.3, 0.9], tagged: [5.4, 1.2], blocked: [3.2, 1.85], cart: [1.75, -2.6], pair: [5.6, -1.5]}

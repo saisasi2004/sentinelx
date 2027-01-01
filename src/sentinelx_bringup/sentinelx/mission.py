@@ -21,7 +21,9 @@ from .control import CAMERA,FOV,Graph,Pilot,PID,wrap,transform,inside,clip,cloud
 from .navigation import Navigator,Pipeline,Watch
 from .scenarios import Fixtures
 from .records import Ledger
+from .inspection import Inspection
 from .maps import save,valid_id
+from .session import survey
 from .settings import Site,load,store,write
 from std_msgs.msg import String
 
@@ -65,7 +67,13 @@ class Mission(Component):
         self.create_service(Command,'/sentinel/command',self.command)
         self.action=None
         self.server=ActionServer(self,Patrol,'/sentinel/patrol',execute_callback=self.execute,goal_callback=self.accept,cancel_callback=lambda _:CancelResponse.ACCEPT,callback_group=ReentrantCallbackGroup())
+        # Where the robot stands when AMCL starts, if that is certain. AMCL has no position, and Nav2 no map frame, until it is told.
+        self.locating=os.getenv('SX_LOCATE','true')=='true';self.known=None;self.again=0.
         self.pipeline.start(self.mode,self.rev)
+        self.inspection=Inspection(self)
+        if os.getenv('SX_EXPLORE')=='true':
+            try:self.inspection.begin()
+            except ValueError as exc:self.inspection.note=str(exc)
         self.every(.07,self.tick);self.every(.45,self.publish)
         self.every(.25,self.markers)
     def new_pilot(self):
@@ -133,6 +141,7 @@ class Mission(Component):
             a=json.loads(req.arguments or '{}')
             check(isinstance(a,dict) and len(req.arguments)<4096,'Invalid arguments')
             self.dispatch(req.command,a)
+            self.inspection.takeover(req.command)
             res.accepted=True;res.detail=self.reason or self.state
         except (ValueError,TypeError,KeyError,OSError,OverflowError) as exc:res.detail=str(exc)
         return res
@@ -140,7 +149,7 @@ class Mission(Component):
         """A goal set in RViz. It passes the same checks as one from the Command Center."""
         try:
             check(m.header.frame_id=='map','Set the RViz fixed frame to map')
-            self.dispatch('goal',dict(pose=list(xy(m.pose))))
+            self.dispatch('goal',dict(pose=list(xy(m.pose))));self.inspection.takeover('goal')
         except (ValueError,TypeError) as exc:
             self.get_logger().warning(f'RViz goal declined: {exc}')
             if self.state in REST:self.reason=f'RViz goal declined: {exc}'
@@ -157,8 +166,16 @@ class Mission(Component):
         if c=='home' and self.state=='PATROLLING':
             self.resume=False;self.handoff('RETURNING_TO_BASE','Operator recall');return
         check(self.stopped(),'Pause, wait for cancellation and stop first')
+        if c=='environment':
+            survey(a.get('name'))  # refuses an unknown name or a faulty file while this stack still runs
+            path=os.getenv('SX_SWITCH','')
+            check(path,'Start SentinelX with sentinelx.launch.py to change the environment')
+            self.finish_run('canceled')
+            write(Path(path),dict(environment=a['name']))
+            self.reason='Loading '+a['name']+', Gazebo starts again';return
+        if c=='inspect':self.inspection.begin();self.transition('MAPPING','Exploring first, then checking');return
         if c=='initial':
-            self.loc.set_initial(point(a));self.transition('LOCALIZING','Awaiting AMCL');return
+            self.loc.set_initial(point(a));self.known=None;self.transition('LOCALIZING','Awaiting AMCL');return
         if c=='mode':
             mode=a.get('mode');rev=a.get('revision','')
             check(mode in ('mapping','nav2','pid_baseline'),'Unknown mode')
@@ -167,6 +184,8 @@ class Mission(Component):
                 check(self.loc.base and math.hypot(*self.loc.base[:2])<.13 and abs(self.loc.base[2])<.12 and self.spawn==[0,0,0],'Restart at survey origin for this mode')
                 rev=('odom-' if mode=='pid_baseline' else 'live-')+uuid.uuid4().hex[:8]
             self.finish_run('canceled')
+            # It stands still during the change, and all maps of a warehouse share one frame.
+            self.known=self.loc.p if self.locating and mode=='nav2' else None
             self.switching=True;self.newmode=(mode,rev)
             self.task('pipeline',self.pipeline.start,mode,rev);return
         if c=='save':
@@ -203,7 +222,7 @@ class Mission(Component):
             self.banned=[];self.deadline=self.sim()+360;self.transition('EXPLORING');return
         if c=='survey':
             check(self.mode=='mapping' and math.hypot(*self.loc.p[:2])<.2,'Start survey at SLAM origin')
-            self.guided=['R01','C8','N8','N0','W','S0','S8']
+            self.guided=[*F.get('survey',['R01','C8','N8','N0','W','S0','S8'])]
             self.transition('SURVEY');return
         if c=='goal':
             if self.mode=='pid_baseline':
@@ -224,7 +243,7 @@ class Mission(Component):
             self.test=a.get('test') is True
             self.run_id=uuid.uuid4().hex
             self.elapsed=self.distance=0.;self.seen=[];self.queue=[];self.blocked=[]
-            self.metrics=dict(run=self.run_id,mode=self.mode,revision=self.rev,scenario=self.scenario,seed=self.seed,route=route,spawn=self.spawn,test=self.test,result='running',errors=[],blocked=0,stops=0,recoveries=0,rounds=0,start=time.time(),speed_limit=self.settings['speed_limit'],localization={'nav2':'AMCL','pid_baseline':'Odometry'}[self.mode])
+            self.metrics=dict(run=self.run_id,mode=self.mode,revision=self.rev,environment=F['id'],scenario=self.scenario,seed=self.seed,route=route,spawn=self.spawn,test=self.test,result='running',errors=[],blocked=0,stops=0,recoveries=0,rounds=0,start=time.time(),speed_limit=self.settings['speed_limit'],localization={'nav2':'AMCL','pid_baseline':'Odometry'}[self.mode])
         elif c=='resume':check(self.run_id and self.idx<len(self.route),'No interrupted patrol')
         else:raise ValueError('Unknown command')
         self.retries=0;self.reported=False
@@ -502,7 +521,12 @@ class Mission(Component):
             if not self.fixture_ready and self.loc.base:self.task('scenario',self.fixtures.set,self.scenario,self.seed)
             elif self.fixture_ready and self.loc.base:
                 self.transition('LOCALIZING' if self.mode=='nav2' else 'MAPPING' if self.mode=='mapping' else 'IDLE')
-        if self.state=='LOCALIZING' and self.loc.p:self.transition('IDLE','AMCL localized')
+                if self.mode=='nav2' and self.locating and not self.known:self.known=self.at_start()
+        if self.state=='LOCALIZING':
+            if self.loc.p:self.known=None;self.transition('IDLE','AMCL localized')
+            elif self.known and self.loc.grid is not None and self.loc.initial.get_subscription_count() and wall()>=self.again:
+                # Repeated, because AMCL drops a position that arrives while it is still starting.
+                self.again=wall()+2.5;self.loc.seed(self.known);self.reason='Position given to AMCL'
         self.relocate()
         self.supervise()
         if self.nav.overdue() and self.state!='FAULT':self.fault('Nav2 timeout or unconfirmed cancellation')
@@ -540,7 +564,12 @@ class Mission(Component):
                 else:self.send('recovery',.08*self.way,0)
             elif now-self.entered>.85:self.handoff(self.interrupted,'Replan around blocked edge')
             elif len(s)==8:self.send('recovery',0,.55 if min(s[1:3])>min(s[6:]) else -.55)
+        self.inspection.tick()
         self.outputs['state'].publish(MissionState(state=self.state,controller=self.source,mode=self.mode,reason=self.reason,run_id=self.run_id,index=self.idx,checkpoint=self.route[self.idx] if self.idx<len(self.route) else ''))
+    def at_start(self):
+        """The pose the robot was launched at, as long as its wheels have hardly turned since. Otherwise None."""
+        b=self.loc.base
+        return tuple(map(float,self.spawn)) if b and math.hypot(*b[:2])<.05 and abs(b[2])<.05 else None
     def relocate(self):
         """Correct a position that the LiDAR disproves, for example after something pushed the robot."""
         if self.state in {'INITIALIZING','LOCALIZING','RESUMING','REPORTING'}:return
@@ -581,7 +610,7 @@ class Mission(Component):
         self.outputs['battery'].publish(BatteryState(percentage=float(self.battery),present=True,power_supply_status=1 if self.state=='CHARGING' else 2))
         self.outputs['navigation'].publish(NavigationStatus(mode=self.mode,goal=json.dumps(self.nav.goal if self.mode!='pid_baseline' else self.path),status=self.nav.status,remaining=float(self.nav.remaining),recoveries=self.nav.recoveries,reason=self.nav.reason))
         metrics=json.dumps(self.metrics)
-        now=json.dumps(dict(self.metrics,loaded=self.scenario,loaded_seed=self.seed))
+        now=json.dumps(dict(self.metrics,loaded=self.scenario,loaded_seed=self.seed,placing=self.known is not None,inspection=self.inspection.status()))
         self.outputs['metrics'].publish(MissionMetrics(coverage=float(len(self.done)/len(set(self.route))),distance_m=float(self.distance),elapsed_s=float(self.elapsed),stops=self.metrics.get('stops',0),recoveries=self.metrics.get('recoveries',0),metrics_json=now))
         if self.test:self.outputs['benchmark'].publish(BenchmarkMetrics(run_id=self.metrics['run'],scenario=self.scenario,seed=self.seed,metrics_json=metrics))
     def markers(self):

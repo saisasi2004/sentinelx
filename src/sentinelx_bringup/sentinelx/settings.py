@@ -56,7 +56,7 @@ class Site:
         for name,r in new['keepouts'].items():
             if not numbers(r,4) or not (r[0]+.1<=r[2] and r[1]+.1<=r[3]):raise ValueError(name+' needs two corners at least 0.1 m apart')
             if robot and r[0]-.45<=robot[0]<=r[2]+.45 and r[1]-.45<=robot[1]<=r[3]+.45:raise ValueError(name+' would trap the robot')
-            d=F['dock'];staging=(F['outer_x'][0],0)
+            d=F['dock'];staging=(F.get('outer_x',(-.58,))[0],0)
             for p in (d,staging,(0,0)):
                 if r[0]-.35<=p[0]<=r[2]+.35 and r[1]-.35<=p[1]<=r[3]+.35:raise ValueError(name+' would block the dock')
         for name,p in new['waypoints'].items():
