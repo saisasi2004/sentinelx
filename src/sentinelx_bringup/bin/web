@@ -1,4 +1,5 @@
 #!/usr/bin/python3
+# SPDX-License-Identifier: Apache-2.0
 import sys
 from sentinelx.common import SHARE
 sys.path.insert(0,str(SHARE/'deps'))

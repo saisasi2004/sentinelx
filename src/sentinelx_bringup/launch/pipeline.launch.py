@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 from launch import LaunchDescription
 from launch.actions import IncludeLaunchDescription,DeclareLaunchArgument,OpaqueFunction,TimerAction
 from launch.launch_description_sources import PythonLaunchDescriptionSource

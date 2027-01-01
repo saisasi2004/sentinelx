@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 from pathlib import Path
 import math, os, yaml, time
 from ament_index_python.packages import get_package_share_directory

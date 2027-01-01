@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Started from the default parameters of nav2_bringup (Apache-2.0). Changed for SentinelX, see docs/tuning.md.
 amcl:
   ros__parameters:
     alpha1: 0.2

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: User guide and troubleshooting
+    url: https://github.com/saisasi2004/sentinelx/blob/master/docs/USER.md
+    about: How to use SentinelX, and what to do when something does not work.
+  - name: Security problem
+    url: https://github.com/saisasi2004/sentinelx/security/advisories/new
+    about: Please report security problems privately, not in an issue.

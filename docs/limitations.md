@@ -25,8 +25,7 @@
 - **AMCL needs a starting pose.** The mission gives it the launch pose, or the last trusted position after a map change. If neither is
   certain, for example after a loss of position, set it in Mapping. It does not relocalize globally by itself.
 - **One robot and one operator.** The Command Center has no user accounts and must stay on localhost.
-- **Two ROS packages instead of 13.** See [architecture](architecture.md).
-- `sentinelx/survey.py` is a stand-alone survey tool from the earlier draft. The launch files do not use it.
+- `sentinelx/survey.py` is a stand-alone survey tool. The launch files do not use it.
 
 ## Troubleshooting
 

@@ -1,4 +1,5 @@
 #!/usr/bin/python3
+# SPDX-License-Identifier: Apache-2.0
 """Paired Nav2 and PID baseline patrols with identical scenarios, seeds, start, route and limits.
 
   scripts/benchmark                                   clear and yellow, seeds 1 2 3, both stacks

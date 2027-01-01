@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+title: SentinelX
+message: If you use SentinelX in your work, please cite it like this.
+type: software
+abstract: >-
+  A simulated warehouse inspection robot for ROS 2 Jazzy and Gazebo Harmonic. It maps a warehouse, patrols the racks,
+  investigates what its camera finds, records evidence and recharges.
+authors:
+  - name: The SentinelX contributors
+    website: https://github.com/saisasi2004/sentinelx/graphs/contributors
+repository-code: https://github.com/saisasi2004/sentinelx
+license: Apache-2.0
+version: 0.1.0
+keywords:
+  - robotics
+  - ros2
+  - gazebo
+  - nav2
+  - slam
+  - simulation

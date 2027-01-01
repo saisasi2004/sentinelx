@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
 # Unit tests. They start no simulator and no servers.
 set -eo pipefail
 cd "$(dirname "$0")/.."

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import {turned} from './charts.js?v=2'
 const $=s=>document.querySelector(s)
 const grids={},layers={Reference:true,Occupancy:true,Checkpoints:true,Graph:false,Trajectory:true,Plan:true,LiDAR:true,Global:false,Local:false,Keepouts:true,Incidents:true,Heatmap:false}

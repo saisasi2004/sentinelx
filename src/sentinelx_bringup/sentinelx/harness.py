@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Start one isolated stack, drive it through its public interfaces and measure it.
 
 Each harness process owns a ROS domain and a Gazebo partition, so several can run side by side.

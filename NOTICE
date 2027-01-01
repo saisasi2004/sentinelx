@@ -1,0 +1,14 @@
+SentinelX
+Copyright 2027 The SentinelX contributors
+
+Licensed under the Apache License, Version 2.0. See LICENSE.
+
+This product includes files from these projects, some of them changed:
+
+- TurtleBot3 Simulations, ROBOTIS CO., LTD., Apache License 2.0
+- Nav2 (navigation2), its contributors, Apache License 2.0
+- Gazebo Sim (gz-sim), Open Source Robotics Foundation and contributors, Apache License 2.0
+- Lucide icons, Lucide Contributors and Cole Bemis, ISC License
+- SLAM Toolbox, Steve Macenski and contributors, GNU Lesser General Public License 2.1
+
+THIRD_PARTY_NOTICES.md lists which files they are and what was changed.

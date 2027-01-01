@@ -1,4 +1,5 @@
 #!/usr/bin/python3
+# SPDX-License-Identifier: Apache-2.0
 """Write the measured parts of docs/test-report.md and docs/benchmark.md from saved results.
 
   scripts/report      reads runs/acceptance/*.json, runs/benchmark/results.json and the colcon test results
@@ -13,7 +14,7 @@ def put(name,key,text):
     if not pattern.search(s):sys.exit(f'{p} has no {key} markers')
     p.write_text(pattern.sub(lambda m:m[1]+text.rstrip()+'\n'+m[2],s))
 def day(path):return datetime.datetime.fromtimestamp(path.stat().st_mtime).strftime('%Y-%m-%d %H:%M')
-def cell(x):return str(x).replace('|','\\|').replace('\n',' ')
+def cell(x):return str(x).replace(str(ROOT)+'/','').replace('|','\\|').replace('\n',' ')
 
 def acceptance():
     files={p.stem:p for p in (ROOT/'runs/acceptance').glob('*.json')}

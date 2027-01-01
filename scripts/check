@@ -1,4 +1,5 @@
 #!/usr/bin/python3
+# SPDX-License-Identifier: Apache-2.0
 """Check the computer before a build, or a running SentinelX stack.
 
   scripts/check         operating system, packages, Python dependencies, GPU and port
@@ -18,7 +19,7 @@ def computer():
     line(Path('/opt/ros/jazzy/setup.bash').exists(),'ROS 2 Jazzy',fix='https://docs.ros.org/en/jazzy/Installation/Ubuntu-Install-Debs.html')
     gz=shutil.which('gz');version=subprocess.run(['gz','sim','--versions'],capture_output=True,text=True).stdout.split() if gz else []
     line(any(v.startswith('8.') for v in version),'Gazebo Harmonic (gz sim 8)',' '.join(version))
-    need={'ros-jazzy-'+k for k in ('ros-gz-sim','ros-gz-bridge','navigation2','nav2-bringup','slam-toolbox','robot-state-publisher','cv-bridge','ament-cmake-pytest')}|{'python3-opencv','python3-numpy','python3-yaml','python3-pil','python3-colcon-common-extensions'}
+    need={'ros-jazzy-'+k for k in ('ros-gz-sim','ros-gz-bridge','navigation2','nav2-bringup','slam-toolbox','robot-state-publisher','cv-bridge','rviz2','rosidl-runtime-py','std-srvs','ament-cmake-pytest')}|{'python3-opencv','python3-numpy','python3-yaml','python3-pil','python3-pip','python3-colcon-common-extensions'}
     have=set(subprocess.run(['dpkg-query','-W','-f=${Package} ${Status}\n'],capture_output=True,text=True).stdout.replace(' install ok installed','').split())
     missing=sorted(need-have);line(not missing,'System packages',f'{len(need)-len(missing)} of {len(need)} installed','sudo apt install '+' '.join(missing))
     sys.path.insert(0,str(ROOT/'.deps'))

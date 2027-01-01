@@ -1,4 +1,5 @@
 #!/usr/bin/python3
+# SPDX-License-Identifier: Apache-2.0
 """Forward simulation time at 100 Hz. Gazebo emits every physics step, which costs each ROS node a wakeup."""
 import rclpy
 from sentinelx.common import spin

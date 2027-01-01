@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Keep one SentinelX stack running, and start it again with another warehouse when the mission asks for that.
 
 Every process reads its warehouse once, and wheel odometry cannot be set back to zero. So a new environment gets new

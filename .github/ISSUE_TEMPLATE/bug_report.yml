@@ -1,0 +1,54 @@
+name: Bug report
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please look at the [troubleshooting table](https://github.com/saisasi2004/sentinelx/blob/master/docs/limitations.md#troubleshooting) first.
+        Logs can contain your user name and folder names. Remove what you do not want to share.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you expect, and what did you see? Screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can it be repeated?
+      placeholder: |
+        1. Start with ...
+        2. Click ...
+        3. See ...
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Start command
+      placeholder: ros2 launch sentinelx_bringup sentinelx.launch.py environment:=compact
+  - type: input
+    id: commit
+    attributes:
+      label: Version
+      description: The output of `git rev-parse --short HEAD`
+    validations:
+      required: true
+  - type: textarea
+    id: check
+    attributes:
+      label: Output of scripts/check
+      render: text
+  - type: textarea
+    id: log
+    attributes:
+      label: Messages from the terminal
+      description: The lines around the first error are the most useful.
+      render: text
+  - type: input
+    id: computer
+    attributes:
+      label: Computer
+      placeholder: Processor, memory and graphics card

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 import os,sys,tempfile
 from pathlib import Path
 import pytest

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Build a warehouse world and its reference geometry from one survey."""
 import math
 import random

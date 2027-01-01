@@ -89,7 +89,7 @@ Each group is a separate simulation that is scored against Gazebo truth. See [ho
 - Pass: Explore finishes by itself (Exploration deadline)
 - Pass: Known area (88 m2, at least 75 expected)
 - Pass: SLAM position against truth (median 0.035 m, max 0.098 m)
-- Pass: Map saved and validated (Saved /home/gampa-sai-sasivardhan/sentinelx/runs/acceptance/explore/maps/fresh)
+- Pass: Map saved and validated (Saved runs/acceptance/explore/maps/fresh)
 - Pass: Existing revision is not overwritten (Choose a new revision name, this one exists)
 - Pass: No contact (0 contacts from Gazebo bumpers )
 
@@ -215,7 +215,7 @@ Each group is a separate simulation that is scored against Gazebo truth. See [ho
 - Pass: Survey finishes by itself
 - Pass: Known area (91 m2, at least 88 expected)
 - Pass: SLAM position against truth (median 0.036 m, max 0.129 m)
-- Pass: Map saved and validated (Saved /home/gampa-sai-sasivardhan/sentinelx/runs/acceptance/survey/maps/fresh)
+- Pass: Map saved and validated (Saved runs/acceptance/survey/maps/fresh)
 - Pass: Existing revision is not overwritten (Choose a new revision name, this one exists)
 - Pass: No contact (0 contacts from Gazebo bumpers )
 
@@ -299,7 +299,7 @@ The other combinations were only measured by script.
 
 See [benchmark method and results](benchmark.md).
 
-## Changing the warehouse, one run by the user
+## Changing the warehouse, one manual run
 
 On 2027-01-01 from 20:54, started by hand and read from the saved logs and records. One run each, so this shows that it works,
 not how reliably.
@@ -312,7 +312,7 @@ not how reliably.
 | Compact 02, checkpoints | 4 of 4 reached, none skipped, rack markers R01 to R04 read. 94.8 s, 8.0 m, no recoveries |
 | Scored against Gazebo truth during that patrol | 0 contacts, position error 0.097 m RMSE, 0.149 m at most |
 | Return to the dock on the new map | Docked twice |
-| A second change, to a warehouse with eight racks | Gazebo restarted and exploring began. The user stopped it after 4 s |
+| A second change, to a warehouse with eight racks | Gazebo restarted and exploring began. The app was closed 4 s later |
 
 Known flaw: right after the change from live mapping to the saved map, the mission restarted AMCL once without need.
 
@@ -321,6 +321,7 @@ Known flaw: right after the change from live mapping to the saved map, the missi
 - **Rooms 03 and Corner 05**, and the full sequence in Islands 04.
 - **The unit tests and live checks for changing the warehouse.** The results above are from the version before it. To check it, run
   `scripts/test` and `scripts/acceptance launch ready inspect`.
+- **The automatic checks on GitHub**, until the first push that contains `.github/workflows/ci.yml`.
 - Real hardware, a screen reader, browsers other than Chrome, and touch on a physical device.
 - Patrols longer than a few minutes, and more than two laps.
 - More than one Command Center user at a time in the live system. The unit tests cover the ownership rule.

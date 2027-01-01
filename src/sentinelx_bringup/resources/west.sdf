@@ -25,7 +25,7 @@
       <pose>0 0 0 0 0 0</pose>
       <link name="body">
         <collision name="floor">
-          <pose>4.0 0 -0.06 0 0 0</pose>
+          <pose>4.0 0.0 -0.06 0 0 0</pose>
           <geometry>
             <box>
               <size>11.2 9.0 0.12</size>
@@ -33,7 +33,7 @@
           </geometry>
         </collision>
         <visual name="floor">
-          <pose>4.0 0 -0.06 0 0 0</pose>
+          <pose>4.0 0.0 -0.06 0 0 0</pose>
           <geometry>
             <box>
               <size>11.2 9.0 0.12</size>
@@ -45,7 +45,7 @@
           </material>
         </visual>
         <collision name="end0">
-          <pose>-1.6 0 1.6 0 0 0</pose>
+          <pose>-1.6 0.0 1.6 0 0 0</pose>
           <geometry>
             <box>
               <size>0.1 9.0 3.2</size>
@@ -53,7 +53,7 @@
           </geometry>
         </collision>
         <visual name="end0">
-          <pose>-1.6 0 1.6 0 0 0</pose>
+          <pose>-1.6 0.0 1.6 0 0 0</pose>
           <geometry>
             <box>
               <size>0.1 9.0 3.2</size>
@@ -65,7 +65,7 @@
           </material>
         </visual>
         <collision name="end1">
-          <pose>9.6 0 1.6 0 0 0</pose>
+          <pose>9.6 0.0 1.6 0 0 0</pose>
           <geometry>
             <box>
               <size>0.1 9.0 3.2</size>
@@ -73,7 +73,7 @@
           </geometry>
         </collision>
         <visual name="end1">
-          <pose>9.6 0 1.6 0 0 0</pose>
+          <pose>9.6 0.0 1.6 0 0 0</pose>
           <geometry>
             <box>
               <size>0.1 9.0 3.2</size>
@@ -459,7 +459,7 @@
           </material>
         </visual>
         <visual name="tag1">
-          <pose>0 -0.505 0.18 1.570796 0 0.0</pose>
+          <pose>0.0 -0.505 0.18 1.570796 0 0.0</pose>
           <geometry>
             <plane>
               <normal>0 0 1</normal>
@@ -764,7 +764,7 @@
           </material>
         </visual>
         <visual name="tag2">
-          <pose>0 -0.505 0.18 1.570796 0 0.0</pose>
+          <pose>0.0 -0.505 0.18 1.570796 0 0.0</pose>
           <geometry>
             <plane>
               <normal>0 0 1</normal>
@@ -1069,7 +1069,7 @@
           </material>
         </visual>
         <visual name="tag3">
-          <pose>0 -0.505 0.18 1.570796 0 0.0</pose>
+          <pose>0.0 -0.505 0.18 1.570796 0 0.0</pose>
           <geometry>
             <plane>
               <normal>0 0 1</normal>
@@ -1374,7 +1374,7 @@
           </material>
         </visual>
         <visual name="tag4">
-          <pose>0 -0.505 0.18 1.570796 0 0.0</pose>
+          <pose>0.0 -0.505 0.18 1.570796 0 0.0</pose>
           <geometry>
             <plane>
               <normal>0 0 1</normal>
@@ -1679,7 +1679,7 @@
           </material>
         </visual>
         <visual name="tag5">
-          <pose>0 0.505 0.18 1.570796 0 3.141592653589793</pose>
+          <pose>0.0 0.505 0.18 1.570796 0 3.141592653589793</pose>
           <geometry>
             <plane>
               <normal>0 0 1</normal>
@@ -1984,7 +1984,7 @@
           </material>
         </visual>
         <visual name="tag6">
-          <pose>0 0.505 0.18 1.570796 0 3.141592653589793</pose>
+          <pose>0.0 0.505 0.18 1.570796 0 3.141592653589793</pose>
           <geometry>
             <plane>
               <normal>0 0 1</normal>
@@ -2289,7 +2289,7 @@
           </material>
         </visual>
         <visual name="tag7">
-          <pose>0 0.505 0.18 1.570796 0 3.141592653589793</pose>
+          <pose>0.0 0.505 0.18 1.570796 0 3.141592653589793</pose>
           <geometry>
             <plane>
               <normal>0 0 1</normal>
@@ -2594,7 +2594,7 @@
           </material>
         </visual>
         <visual name="tag8">
-          <pose>0 0.505 0.18 1.570796 0 3.141592653589793</pose>
+          <pose>0.0 0.505 0.18 1.570796 0 3.141592653589793</pose>
           <geometry>
             <plane>
               <normal>0 0 1</normal>
@@ -2920,6 +2920,13 @@
             <diffuse>0.2 0.2 0.2 1.0</diffuse>
           </material>
         </visual>
+        <sensor name="bumper_left" type="contact">
+          <always_on>true</always_on>
+          <update_rate>10</update_rate>
+          <contact>
+            <collision>wheel_left_collision</collision>
+          </contact>
+        </sensor>
       </link>
       <link name="wheel_right_link">
         <inertial>
@@ -2977,6 +2984,13 @@
             <diffuse>0.2 0.2 0.2 1.0</diffuse>
           </material>
         </visual>
+        <sensor name="bumper_right" type="contact">
+          <always_on>true</always_on>
+          <update_rate>10</update_rate>
+          <contact>
+            <collision>wheel_right_collision</collision>
+          </contact>
+        </sensor>
       </link>
       <link name="caster_back_right_link">
         <pose>-0.177 -0.064 -0.004 -1.57 0 0</pose>

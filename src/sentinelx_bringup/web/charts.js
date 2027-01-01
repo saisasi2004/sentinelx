@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Small SVG charts. Colors come from the CSS tokens, text stays selectable and readable by a screen reader.
 const esc=x=>String(x??'—').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]))
 const round=v=>+v.toPrecision(3)

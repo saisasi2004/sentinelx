@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Measure the robot against simulator truth. Nothing published here is read by the mission."""
 import math,statistics
 from collections import deque

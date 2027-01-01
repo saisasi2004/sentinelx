@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Explore a warehouse first, then check its checkpoints on the map that came out of it.
 
 It only gives the commands an operator could give, so every check in Mission.dispatch applies to them as well.

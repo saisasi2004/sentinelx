@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 import sqlite3,json,uuid,time,math,statistics
 from contextlib import contextmanager
 from .common import DATA

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Mission orchestration. Only safety.py can apply a velocity."""
 from concurrent.futures import ThreadPoolExecutor
 import json, uuid

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """The scenario fixture never supplies robot observations."""
 from gz.transport13 import Node
 from gz.msgs10.entity_factory_pb2 import EntityFactory

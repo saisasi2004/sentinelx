@@ -1,0 +1,14 @@
+* text=auto eol=lf
+
+# Keep these exactly as they are.
+*.png binary
+*.stl binary
+*.pgm binary
+src/sentinelx_bringup/resources/maps/** -text
+src/sentinelx_bringup/resources/waffle.* -text
+
+# Not counted as SentinelX code on GitHub.
+src/sentinelx_bringup/resources/** linguist-vendored
+src/sentinelx_bringup/resources/west.sdf linguist-generated
+src/sentinelx_bringup/web/icons/** linguist-vendored
+LICENSES/** linguist-vendored

@@ -1,4 +1,5 @@
 #!/usr/bin/python3
+# SPDX-License-Identifier: Apache-2.0
 """Live acceptance checks against real Gazebo, Nav2, AMCL and the mission.
 
   scripts/acceptance                 run every group except the five-minute mapping groups

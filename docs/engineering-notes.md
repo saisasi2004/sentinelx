@@ -1,11 +1,9 @@
-# Progress log
+# Engineering notes
 
-## 2027-01-01
+Problems that only showed up when the whole system was running, with their causes and fixes. They explain many values and checks in
+the code that look strange at first. All are from 2027-01-01.
 
-**Starting point.** The folder held an earlier draft: package skeletons, world generator, a first mission node and
-web page. It did not build, because the CMake cache pointed to a `libfastcdr` version that is no longer installed.
-
-**Problems found by running the system, and their fixes**
+## Found in live runs
 
 | Found | Cause | Fix |
 | --- | --- | --- |
@@ -45,13 +43,15 @@ web page. It did not build, because the CMake cache pointed to a `libfastcdr` ve
 | Docking failed with "Dock range or pose invalid" | The moving cart had pushed the standing robot 0.9 m sideways. The wheels did not turn, so AMCL kept the old position and the app called it healthy | The mission compares LiDAR and map twice a second, finds the matching place within 1.6 m and corrects the position |
 | Robot pushed between two racks could not leave | It had no room to turn, and turning was the only thing it tried | It drives straight out first, then turns |
 
-**Other warehouses.** Four more warehouses, a list on the Mapping page to load one, and an automatic sequence: explore, save, load,
-find the position, check the checkpoints. Loading one restarts the simulation, because every node reads its warehouse at the start
-and odometry cannot be set back to zero. Tried once by the user with Compact 02: explored, saved, and 4 of 4 checkpoints checked.
+## Other warehouses
 
-**First try by the user, and what it showed**
+Four more warehouses, a list on the Mapping page to load one, and an automatic sequence: explore, save, load,
+find the position, check the checkpoints. Loading one restarts the simulation, because every node reads its warehouse at the start
+and odometry cannot be set back to zero. Tried once by hand with Compact 02: explored, saved, and 4 of 4 checkpoints checked.
+
+## Found in the first manual tries
 
 | Found | Cause | Fix |
 | --- | --- | --- |
-| The terminal repeated *KeepoutFilter: Failed to get costmap frame* five times a second, 1035 times in one run | AMCL waited for a start position, so the `map` frame did not exist. The page asked the user for it, although the app knows where it placed the robot | The mission gives AMCL the launch pose, or the last trusted position after a map change. In the next four starts of Nav2 there were no such errors |
-| The box *Environment* was missing | The browser kept the old page, because the server sent no cache rule | Every answer now asks the browser to check for a newer version, and the page reloads when the server was started again. The user could then load another warehouse from the page |
+| The terminal repeated *KeepoutFilter: Failed to get costmap frame* five times a second, 1035 times in one run | AMCL waited for a start position, so the `map` frame did not exist. The page asked the operator for it, although the app knows where it placed the robot | The mission gives AMCL the launch pose, or the last trusted position after a map change. In the next four starts of Nav2 there were no such errors |
+| The box *Environment* was missing | The browser kept the old page, because the server sent no cache rule | Every answer now asks the browser to check for a newer version, and the page reloads when the server was started again. Loading another warehouse from the page then worked |

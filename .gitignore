@@ -1,10 +1,21 @@
-.cache/
-.deps/
+# Build and dependencies
 build/
 install/
 log/
+.cache/
+.deps/
+.venv/
 __pycache__/
 *.pyc
-*.db*
 .pytest_cache/
+
+# Results and user data
 runs/
+*.db*
+
+# Personal editor settings
+.vscode/
+.idea/
+.claude/
+*.swp
+.DS_Store

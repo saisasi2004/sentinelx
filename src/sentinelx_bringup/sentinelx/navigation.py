@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """One asynchronous Nav2 action at a time, even during cancellation."""
 import os,signal,subprocess
 from action_msgs.msg import GoalStatus

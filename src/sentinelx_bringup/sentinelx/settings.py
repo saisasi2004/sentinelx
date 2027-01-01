@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Bounded operator settings and per-map site edits, shared over one latched topic."""
 import json,math,os,re
 import yaml

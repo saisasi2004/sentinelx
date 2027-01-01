@@ -1,4 +1,5 @@
 #!/usr/bin/python3
+# SPDX-License-Identifier: Apache-2.0
 """Give SLAM the free space that out-of-range rays prove.
 
 slam_toolbox discards infinite ranges, so cells straight ahead in a long aisle stay unknown.

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 cmake_minimum_required(VERSION 3.16)
 project(sentinelx_interfaces)
 find_package(ament_cmake REQUIRED)

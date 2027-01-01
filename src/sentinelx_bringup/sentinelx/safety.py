@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 from .common import *
 from .control import Gate,Ramp,cloud,sectors
 from sentinelx_interfaces.msg import MissionState,SafetyStatus,LocalizationStatus

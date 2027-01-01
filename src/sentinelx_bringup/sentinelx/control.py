@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """ROS-independent motion constraints, route search and control."""
 import math, heapq
 from collections import defaultdict

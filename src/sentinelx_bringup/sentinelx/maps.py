@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Occupancy geometry, exploration and immutable revision storage."""
 import json,math,re,tempfile,time
 from pathlib import Path

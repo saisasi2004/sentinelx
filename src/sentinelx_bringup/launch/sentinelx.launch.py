@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Start SentinelX.
 
 The stack itself is in stack.launch.py. A small keeper process runs it, so that the Command Center can load another

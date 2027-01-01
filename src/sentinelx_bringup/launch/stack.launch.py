@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """One simulator with one warehouse and the robot software. sentinelx.launch.py starts this and can start it again."""
 import os,json,yaml
 from pathlib import Path

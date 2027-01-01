@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Frame-local observations. Scores describe contour quality, not probabilities."""
 from collections import deque
 import cv2

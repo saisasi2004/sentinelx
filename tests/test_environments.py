@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """The warehouses that can be loaded, and the keeper that starts Gazebo again with another one."""
 import json,math,shutil
 import xml.etree.ElementTree as ET

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Local-only UI. Network/SQLite work never runs on the safety executor."""
 import asyncio,json,threading,base64,io,csv,re
 from collections import deque
@@ -103,7 +104,7 @@ class Link(Component):
 
 def create_app(link,db,port):
     app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None)
-    app.add_middleware(TrustedHostMiddleware,allowed_hosts=['127.0.0.1','localhost','testserver'])
+    app.add_middleware(TrustedHostMiddleware,allowed_hosts=['127.0.0.1','localhost'])
     origins={f'http://{h}:{port}' for h in ['127.0.0.1','localhost']}
     owner=None;started=time.time()
     @app.middleware('http')

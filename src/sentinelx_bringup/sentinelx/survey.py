@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Guided, bounded survey along surveyed corridors for a fresh SLAM session."""
 from .common import *
 from .control import Pilot, Graph

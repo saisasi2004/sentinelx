@@ -48,7 +48,7 @@ flowchart LR
 | `web` | `sentinelx/web.py` | HTTP, WebSocket and static files on `127.0.0.1` |
 
 The project has two ROS packages: `sentinelx_interfaces` (messages, service, action) and `sentinelx_bringup`
-(everything else). The specification suggested about 13 packages. The modules keep that separation, but separate
+(everything else). The modules are as separate as packages would be, but separate
 packages would each have held one short Python file and the same dependencies.
 
 ## Who owns what

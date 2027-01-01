@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import {mount,dispose,draw,resetGoal} from './map.js?v=2'
 import {bars,clearance,dots,plan} from './charts.js?v=2'
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)]

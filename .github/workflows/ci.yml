@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  files:
+    name: Files and links
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install PyYAML
+        run: sudo apt-get update && sudo apt-get install -y python3-yaml
+      - name: Check syntax, licence lines and links
+        run: scripts/lint
+
+  # The live checks in scripts/acceptance need a GPU, so they run on a contributor's computer.
+  tests:
+    name: Build and unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    container: ros:jazzy-ros-base
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install system packages
+        run: |
+          apt-get update
+          apt-get install -y python3-pip
+          rosdep update
+          rosdep install --from-paths src --ignore-src -y
+      - name: Install Python packages
+        run: scripts/dependencies -r requirements-test.txt
+      - name: Build
+        run: scripts/build
+      - name: Run unit tests
+        run: scripts/test

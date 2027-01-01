@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """State machine rules with the pipeline, Gazebo fixtures and Nav2 replaced. Live behavior is in scripts/acceptance."""
 import json,math,shutil
 import pytest,rclpy

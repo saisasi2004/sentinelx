@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 import json,math
 import cv2,numpy as np,pytest,yaml
 from conftest import occupancy

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 import json,sqlite3
 import pytest
 from sentinelx.records import Ledger,summary
