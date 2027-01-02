@@ -18,7 +18,7 @@ real-time factor. Mission time, distance and speed are measured in simulated tim
 ## Unit tests
 
 <!-- units -->
-290 tests, 0 failures, 0 skipped. Last run 2027-01-01 21:37.
+310 tests, 0 failures, 0 skipped. Last run 2027-01-02 07:36.
 <!-- end units -->
 
 ## Live acceptance
@@ -28,24 +28,26 @@ Each group is a separate simulation that is scored against Gazebo truth. See [ho
 <!-- acceptance -->
 | Group | Result | Checks passed | Real-time factor | Finished |
 | --- | --- | --- | --- | --- |
-| `battery` | Pass | 5 of 5 | 1.00 | 2027-01-01 19:38 |
+| `battery` | Pass | 5 of 5 | 1.00 | 2027-01-01 23:46 |
 | `blocked` | Pass | 2 of 2 | 0.88 | 2027-01-01 19:44 |
-| `blocked_pid` | Pass | 3 of 3 | 0.62 | 2027-01-01 15:32 |
+| `blocked_pid` | Pass | 3 of 3 | 0.99 | 2027-01-01 23:46 |
 | `bumper` | Pass | 2 of 2 | 1.01 | 2027-01-01 16:00 |
-| `cart` | Pass | 5 of 5 | 1.00 | 2027-01-01 19:40 |
-| `explore` | Pass | 7 of 7 | 1.00 | 2027-01-01 20:08 |
+| `cart` | Pass | 5 of 5 | 0.24 | 2027-01-01 23:42 |
+| `explore` | Pass | 7 of 7 | 0.99 | 2027-01-01 23:39 |
 | `handoff` | Pass | 6 of 6 | 1.00 | 2027-01-01 19:42 |
-| `launch` | Pass | 20 of 20 | 0.83 | 2027-01-01 19:47 |
-| `localization` | Pass | 2 of 2 | 0.99 | 2027-01-01 19:46 |
+| `launch` | Pass | 20 of 20 | 0.65 | 2027-01-01 23:43 |
+| `localization` | Pass | 2 of 2 | 0.99 | 2027-01-02 07:36 |
 | `lost` | Pass | 4 of 4 | 1.00 | 2027-01-01 19:59 |
-| `modes` | Pass | 6 of 6 | 0.99 | 2027-01-01 19:50 |
+| `modes` | Pass | 6 of 6 | 1.00 | 2027-01-01 23:43 |
 | `nav2_crash` | Pass | 4 of 4 | 0.99 | 2027-01-01 19:49 |
+| `odometry` | Pass | 7 of 7 | 0.88 | 2027-01-01 23:39 |
 | `pair` | Pass | 4 of 4 | 0.67 | 2027-01-01 19:52 |
 | `persist` | Pass | 4 of 4 | 0.98 | 2027-01-01 20:00 |
-| `pushed` | Pass | 7 of 7 | 0.99 | 2027-01-01 19:36 |
+| `pushed` | Pass | 7 of 7 | 0.99 | 2027-01-01 23:43 |
+| `ready` | Pass | 3 of 3 | 1.00 | 2027-01-01 23:44 |
 | `red` | Pass | 9 of 9 | 0.99 | 2027-01-01 19:54 |
-| `safety` | Pass | 17 of 17 | 1.00 | 2027-01-01 19:47 |
-| `survey` | Pass | 7 of 7 | 1.00 | 2027-01-01 15:48 |
+| `safety` | Pass | 17 of 17 | 1.00 | 2027-01-01 23:44 |
+| `survey` | Pass | 7 of 7 | 1.00 | 2027-01-01 23:37 |
 | `tagged` | Pass | 9 of 9 | 0.59 | 2027-01-01 19:57 |
 | `yellow` | Pass | 9 of 9 | 0.78 | 2027-01-01 19:46 |
 
@@ -55,7 +57,7 @@ Each group is a separate simulation that is scored against Gazebo truth. See [ho
 
 - Pass: Low battery returns to base
 - Pass: Dock approach uses the precision PID (dock)
-- Pass: Docked by marker 49 without contact (0.94 m from dock panel)
+- Pass: Docked by marker 49 without contact (0.95 m from dock panel)
 - Pass: Patrol resumes after charging (checkpoint R02)
 - Pass: No contact (0 contacts from Gazebo bumpers )
 
@@ -66,7 +68,7 @@ Each group is a separate simulation that is scored against Gazebo truth. See [ho
 
 **blocked_pid**
 
-- Pass: PID baseline takes another graph route (MISSION_COMPLETE, detour to \|y\|=3.1 m)
+- Pass: PID baseline takes another graph route (MISSION_COMPLETE, detour to \|y\|=3.0 m)
 - Pass: Blocked corridor reported once (C2-R02)
 - Pass: No contact (0 contacts from Gazebo bumpers )
 
@@ -80,15 +82,15 @@ Each group is a separate simulation that is scored against Gazebo truth. See [ho
 - Pass: Goal past the moving cart (Goal reached)
 - Pass: Goal past the moving cart (Goal reached)
 - Pass: Goal past the moving cart (Goal reached)
-- Pass: Arbiter slowed or stopped for the cart (0.6 s)
+- Pass: Arbiter slowed or stopped for the cart (1.7 s)
 - Pass: No contact (0 contacts from Gazebo bumpers )
 
 **explore**
 
-- Pass: SLAM Toolbox owns the map transform (['robot_state_publisher', 'ros_gz_bridge', 'slam_toolbox', 'slam_toolbox'])
+- Pass: SLAM Toolbox owns the map transform (['odometry', 'robot_state_publisher', 'slam_toolbox', 'slam_toolbox'])
 - Pass: Explore finishes by itself (Exploration deadline)
-- Pass: Known area (88 m2, at least 75 expected)
-- Pass: SLAM position against truth (median 0.035 m, max 0.098 m)
+- Pass: Known area (91 m2, at least 75 expected)
+- Pass: SLAM position against truth (median 0.012 m, max 0.033 m)
 - Pass: Map saved and validated (Saved runs/acceptance/explore/maps/fresh)
 - Pass: Existing revision is not overwritten (Choose a new revision name, this one exists)
 - Pass: No contact (0 contacts from Gazebo bumpers )
@@ -104,16 +106,16 @@ Each group is a separate simulation that is scored against Gazebo truth. See [ho
 
 **launch**
 
-- Pass: scan is live (9.9 Hz wall time)
-- Pass: camera is live (8.8 Hz wall time)
-- Pass: odom is live (50.0 Hz wall time)
-- Pass: state is live (14.2 Hz wall time)
+- Pass: scan is live (9.6 Hz wall time)
+- Pass: camera is live (7.4 Hz wall time)
+- Pass: odom is live (49.9 Hz wall time)
+- Pass: state is live (16.2 Hz wall time)
 - Pass: cmd is live (25.0 Hz wall time)
 - Pass: Nothing moves at startup
 - Pass: Patrol refused before localization
 - Pass: One final velocity publisher (['safety'])
 - Pass: AMCL localizes on the saved map (0.008 m from truth)
-- Pass: AMCL is the only map transform owner (['amcl', 'robot_state_publisher', 'ros_gz_bridge'])
+- Pass: AMCL is the only map transform owner (['amcl', 'odometry', 'robot_state_publisher'])
 - Pass: Nav2 velocity reaches the arbiter, not the wheels
 - Pass: Nav2 publishes a global path (118 poses)
 - Pass: Canceled goal stops the robot (0.15 s)
@@ -122,7 +124,7 @@ Each group is a separate simulation that is scored against Gazebo truth. See [ho
 - Pass: Goal refused: restricted (Unknown, occupied, restricted or insufficient clearance)
 - Pass: Goal refused: outside (Unknown, occupied, restricted or insufficient clearance)
 - Pass: Goal refused: wall (Unknown, occupied, restricted or insufficient clearance)
-- Pass: Click-to-navigate goal succeeds (0.143 m from target by truth)
+- Pass: Click-to-navigate goal succeeds (0.132 m from target by truth)
 - Pass: No contact (0 contacts from Gazebo bumpers )
 
 **localization**
@@ -153,6 +155,16 @@ Each group is a separate simulation that is scored against Gazebo truth. See [ho
 - Pass: Patrol drives again without a relaunch (46 s after the fault)
 - Pass: No contact (0 contacts from Gazebo bumpers )
 
+**odometry**
+
+- Pass: One source of /odom (['odometry'])
+- Pass: Every goal reached (Goal reached)
+- Pass: The turning comes from the gyro (0 disagreements with the wheels, offset 0.00000 rad/s)
+- Pass: Heading error with the gyro (0.0004 rad, wheels alone 0.0025 rad)
+- Pass: Heading is not worse than with the wheels alone
+- Pass: Position error with the gyro (0.003 m, wheels alone 0.019 m)
+- Pass: No contact (0 contacts from Gazebo bumpers )
+
 **pair**
 
 - Pass: Patrol completes around both (Patrol complete)
@@ -170,12 +182,18 @@ Each group is a separate simulation that is scored against Gazebo truth. See [ho
 **pushed**
 
 - Pass: The push is invisible to AMCL (0.91 m off)
-- Pass: Standing robot corrects its position (0.9 m off, corrected to 0.03 m in 1 s)
-- Pass: Docks after a push while standing (CHARGING Optical dock lock, 0.06 m from the centre line)
-- Pass: Corrects its position during manual drive (0.5 m off, corrected to 0.03 m in 3 s)
+- Pass: Standing robot corrects its position (0.9 m off, corrected to 0.04 m in 1 s)
+- Pass: Docks after a push while standing (CHARGING Optical dock lock, 0.08 m from the centre line)
+- Pass: Corrects its position during manual drive (0.5 m off, corrected to 0.04 m in 3 s)
 - Pass: Manual control is kept (MANUAL)
-- Pass: Docks after a push on the way home (CHARGING Optical dock lock, 0.06 m from the centre line)
-- Pass: Docks after a push while docking (CHARGING Optical dock lock, 0.07 m from the centre line)
+- Pass: Docks after a push on the way home (CHARGING Optical dock lock, 0.07 m from the centre line)
+- Pass: Docks after a push while docking (CHARGING Optical dock lock, 0.08 m from the centre line)
+
+**ready**
+
+- Pass: Ready after the launch (0.012 m from truth)
+- Pass: Ready after loading a map away from the start (0.032 m from truth)
+- Pass: No contact (0 contacts from Gazebo bumpers )
 
 **red**
 
@@ -198,12 +216,12 @@ Each group is a separate simulation that is scored against Gazebo truth. See [ho
 - Pass: Robot stays at rest
 - Pass: Reset does not resume motion
 - Pass: Patrol resumes at the saved checkpoint
-- Pass: Operator pause (0.3 s to rest)
-- Pass: Manual drive moves the robot (0.13 m by truth)
+- Pass: Operator pause (0.15 s to rest)
+- Pass: Manual drive moves the robot (0.14 m by truth)
 - Pass: No false sensor stop after a long rest (CLEAR, STOP)
-- Pass: Silence from the operator stops the robot (0.45 s, dead-man 0.32 s)
+- Pass: Silence from the operator stops the robot (0.6 s, dead-man 0.32 s)
 - Pass: Excess manual speed refused
-- Pass: Frozen sensor bridge stops the robot (0.6 s to rest)
+- Pass: Frozen sensor bridge stops the robot (0.45 s to rest)
 - Pass: Sensor loss is named (Lost odometry)
 - Pass: Returning sensors do not restart motion
 - Pass: Killed arbiter: drive watchdog stops the robot (0.45 s to rest)
@@ -211,10 +229,10 @@ Each group is a separate simulation that is scored against Gazebo truth. See [ho
 
 **survey**
 
-- Pass: SLAM Toolbox owns the map transform (['robot_state_publisher', 'ros_gz_bridge', 'slam_toolbox', 'slam_toolbox'])
+- Pass: SLAM Toolbox owns the map transform (['odometry', 'robot_state_publisher', 'slam_toolbox', 'slam_toolbox'])
 - Pass: Survey finishes by itself
-- Pass: Known area (91 m2, at least 88 expected)
-- Pass: SLAM position against truth (median 0.036 m, max 0.129 m)
+- Pass: Known area (90 m2, at least 88 expected)
+- Pass: SLAM position against truth (median 0.009 m, max 0.058 m)
 - Pass: Map saved and validated (Saved runs/acceptance/survey/maps/fresh)
 - Pass: Existing revision is not overwritten (Choose a new revision name, this one exists)
 - Pass: No contact (0 contacts from Gazebo bumpers )
@@ -299,6 +317,22 @@ The other combinations were only measured by script.
 
 See [benchmark method and results](benchmark.md).
 
+## Wheels with gyro, and wheels alone
+
+Six drives were recorded on 2027-01-01 and replayed through the finished `odometry` code. Errors are against Gazebo truth at the end
+of the drive, without any help from a map.
+
+| Drive | Time | Position, wheels and gyro | Position, wheels alone | Heading, wheels and gyro | Heading, wheels alone |
+| --- | --- | --- | --- | --- | --- |
+| Two goals with Nav2 | 38 s | 0.019 m | 0.025 m | 0.0001 rad | 0.0340 rad |
+| Two goals with Nav2 | 35 s | 0.018 m | 0.020 m | 0.0001 rad | 0.0115 rad |
+| Exploring | 369 s | 0.024 m | 0.080 m | 0.0011 rad | 0.0092 rad |
+| Exploring | 367 s | 0.018 m | 0.094 m | 0.0006 rad | 0.0202 rad |
+| Exploring | 369 s | 0.037 m | 0.101 m | 0.0036 rad | 0.0030 rad |
+| Exploring | 368 s | 0.011 m | 0.193 m | 0.0006 rad | 0.0003 rad |
+
+In the last two drives the heading of the wheels was right at the end only by chance: on the way it was up to 0.018 and 0.025 rad wrong.
+
 ## Changing the warehouse, one manual run
 
 On 2027-01-01 from 20:54, started by hand and read from the saved logs and records. One run each, so this shows that it works,
@@ -319,8 +353,10 @@ Known flaw: right after the change from live mapping to the saved map, the missi
 ## Not run
 
 - **Rooms 03 and Corner 05**, and the full sequence in Islands 04.
-- **The live checks for changing the warehouse.** The live results above are from the version before it. The unit tests are newer and
-  cover it. To check it live, run `scripts/acceptance launch ready inspect`.
+- **Ten live groups since the gyro was added:** `bumper`, `handoff`, `blocked`, `yellow`, `red`, `tagged`, `pair`, `nav2_crash`, `lost` and
+  `persist`. Their results above are from the version before it. The other groups were repeated with the gyro.
+- **The benchmark with the gyro.** Its results are also from the version before it.
+- **The live group `inspect`**, which explores and then checks a new warehouse by itself. `launch` and `ready` have passed.
 - Real hardware, a screen reader, browsers other than Chrome, and touch on a physical device.
 - Patrols longer than a few minutes, and more than two laps.
 - More than one Command Center user at a time in the live system. The unit tests cover the ownership rule.

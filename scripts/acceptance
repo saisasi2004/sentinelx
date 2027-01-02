@@ -272,6 +272,20 @@ def ready(c):
     found('Ready after the launch');s.retry('goal',pose=[2.,0.,0.]);s.reach('MISSION_COMPLETE','FAULT',timeout=60)
     s.retry('mode',mode='nav2',revision='west');s.reach('INITIALIZING','LOCALIZING',timeout=40);found('Ready after loading a map away from the start');c.touch_free()
 
+def odometry(c):
+    """Many turns, then the odometry with the gyro and the wheels alone are both compared with Gazebo truth."""
+    s=c.s;s.localize()
+    owners=sorted(n.node_name for n in s.node.get_publishers_info_by_topic('/odom'));c.check('One source of /odom',owners==['odometry'],owners)
+    for goal in ([3.,0.,0.],[1.,0.,3.1],[3.,0.,1.5],[1.,0.,-1.5],[0.,0.,0.]):
+        s.retry('goal',pose=goal);s.reach('MISSION_COMPLETE','FAULT',timeout=70)
+        if s.state=='FAULT':break
+    c.check('Every goal reached',s.state=='MISSION_COMPLETE',s.last['state'].reason)
+    time.sleep(2.5);e=s.last['evaluation'];o=s.last['odometry']
+    c.check('The turning comes from the gyro',o.gyro,f'{o.disagreements} disagreements with the wheels, offset {o.bias:.5f} rad/s')
+    c.check('Heading error with the gyro',e.odometry_heading<.03,f'{e.odometry_heading:.4f} rad, wheels alone {e.wheels_heading:.4f} rad')
+    c.check('Heading is not worse than with the wheels alone',e.odometry_heading<=e.wheels_heading+.005)
+    c.check('Position error with the gyro',e.odometry_final<.15,f'{e.odometry_final:.3f} m, wheels alone {e.wheels_final:.3f} m');c.touch_free()
+
 def inspect(c):
     """Load two warehouses one after the other. Each must appear in Gazebo and be explored before anything is checked."""
     s=c.s;status=lambda:json.loads(s.last['metrics'].metrics_json).get('inspection',{}) if 'metrics' in s.last else {}
@@ -327,7 +341,7 @@ def pushed(c):
     s.wait('on the way',lambda:s.state=='RETURNING_TO_BASE' and s.truth[0]<1.5,60);push(0,.5);docks('Docks after a push on the way home')
     s.retry('goal',pose=[1.,0.,3.14]);s.reach('MISSION_COMPLETE',timeout=60);s.retry('home');s.reach('DOCKING',timeout=60);push(0,-.5);docks('Docks after a push while docking')
 
-GROUPS=dict(ready=(ready,dict(locate='true')),pushed=(pushed,{}),launch=(launch,{}),safety=(safety,{}),localization=(localization,{}),handoff=(handoff,{}),modes=(modes,{}),nav2_crash=(nav2_crash,{}),
+GROUPS=dict(ready=(ready,dict(locate='true')),odometry=(odometry,{}),pushed=(pushed,{}),launch=(launch,{}),safety=(safety,{}),localization=(localization,{}),handoff=(handoff,{}),modes=(modes,{}),nav2_crash=(nav2_crash,{}),
     yellow=(yellow,dict(scenario='yellow')),red=(red,dict(scenario='red')),tagged=(tagged,dict(scenario='tagged')),pair=(pair,dict(scenario='pair')),
     blocked=(blocked,dict(scenario='blocked')),blocked_pid=(blocked_pid,dict(scenario='blocked',navigation_mode='pid_baseline')),
     cart=(cart,dict(scenario='cart')),battery=(battery,{}),bumper=(bumper,dict(navigation_mode='pid_baseline')),

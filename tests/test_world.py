@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
+import math
 import xml.etree.ElementTree as ET
 import pytest
 from sentinelx.common import SHARE
 from sentinelx.control import permitted
-from sentinelx.evaluation import Episodes,other,spread
+from sentinelx.evaluation import Drift,Episodes,other,spread
 from sentinelx.world import generate,scenario
 
 def test_world_matches_facility(facility):
@@ -42,3 +43,7 @@ def test_floor_is_not_a_collision():
 def test_spread():
     assert spread([]) is None
     assert spread([3,4])['rmse']==pytest.approx(12.5**.5)
+
+def test_drift_measures_position_and_heading():
+    d=Drift();assert d.now()==(-1.,-1.)
+    d.add((3.,4.,3.1),(0.,0.,-3.1));assert d.now()==pytest.approx((5.,2*math.pi-6.2))

@@ -36,7 +36,7 @@ def arguments():
     """Launch arguments with their defaults, shared by sentinelx.launch.py and stack.launch.py."""
     rev='west' if (SHARE/'resources/maps/west/revision.json').exists() else ''
     data=os.getenv('SX_DATA',str(Path.home()/'.local/share/sentinelx'))
-    return dict(environment='west',explore='false',locate='true',world='west',gazebo='true',rviz='true',web='true',scenario='clear',seed='7',x='0.0',y='0.0',yaw='0.0',data_dir=data,config=str(SHARE/'config/facility.yaml'),navigation_mode='nav2',map='',revision=rev,frontier='true',port='8080')
+    return dict(environment='west',explore='false',locate='true',gyro='true',world='west',gazebo='true',rviz='true',web='true',scenario='clear',seed='7',x='0.0',y='0.0',yaw='0.0',data_dir=data,config=str(SHARE/'config/facility.yaml'),navigation_mode='nav2',map='',revision=rev,frontier='true',port='8080')
 def declare():
     from launch.actions import DeclareLaunchArgument
     def choices(k,v):return list(catalogue()) if k=='environment' else MODES if k=='navigation_mode' else ['true','false'] if v in ('true','false') else None

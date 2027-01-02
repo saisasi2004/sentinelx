@@ -12,7 +12,7 @@ from tf2_ros import Buffer,TransformListener,TransformException
 from rclpy.time import Time
 from nav_msgs.msg import OccupancyGrid,Path as RosPath,Odometry
 from sensor_msgs.msg import CompressedImage,LaserScan,BatteryState
-from sentinelx_interfaces.msg import (DetectionArray,MissionState,SafetyStatus,MissionMetrics,MappingStatus,LocalizationStatus,NavigationStatus,Incident,EvaluationStatus)
+from sentinelx_interfaces.msg import (DetectionArray,MissionState,SafetyStatus,MissionMetrics,MappingStatus,LocalizationStatus,NavigationStatus,Incident,EvaluationStatus,OdometryStatus)
 from std_msgs.msg import String
 from sentinelx_interfaces.srv import Command
 from .common import *
@@ -30,7 +30,7 @@ class Link(Component):
         self.services_={k:self.create_client(Command,'/sentinel/'+k) for k in ['emergency','command']}
         self.tf=Buffer();self.listener=TransformListener(self.tf,self)
         self.mode='';self.key='';self.revision=''
-        for key,typ in dict(state=MissionState,safety=SafetyStatus,metrics=MissionMetrics,mapping=MappingStatus,localization=LocalizationStatus,navigation=NavigationStatus,detections=DetectionArray,incidents=Incident,evaluation=EvaluationStatus,battery=BatteryState).items():
+        for key,typ in dict(state=MissionState,safety=SafetyStatus,metrics=MissionMetrics,mapping=MappingStatus,localization=LocalizationStatus,navigation=NavigationStatus,detections=DetectionArray,incidents=Incident,evaluation=EvaluationStatus,odometry=OdometryStatus,battery=BatteryState).items():
             self.sub(typ,'/sentinel/'+key,lambda m,k=key:self.message(k,m),2)
         for k in ['raw','annotated']:self.sub(CompressedImage,'/sentinel/'+k,lambda m,k=k:self.frame(k,m),1)
         for k,t in [('map','/map'),('global','/global_costmap/costmap'),('local','/local_costmap/costmap')]:

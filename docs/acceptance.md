@@ -15,6 +15,7 @@ if the computer has capacity: each stack needs about four CPU threads. Results a
 | --- | --- |
 | `launch` | Topic rates, no motion at startup, single velocity publisher, AMCL accuracy, goal refusal, cancellation, click-to-navigate |
 | `ready` | Nobody sets a position: the robot must be ready by itself after the launch and after loading a map |
+| `odometry` | Many turns. Compares wheels with gyro, and wheels alone, with the truth |
 | `safety` | E-stop, reset, pause, resume, manual dead-man, frozen sensor bridge, killed arbiter |
 | `localization` | Kills AMCL during a patrol |
 | `nav2_crash` | Kills the Nav2 controller during a patrol |

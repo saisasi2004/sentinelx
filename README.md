@@ -26,7 +26,7 @@ evidence, and recharges. You control it from a local web page, the Command Cente
 | Part | Used here |
 | --- | --- |
 | Robot and simulator | TurtleBot3 Waffle Pi in Gazebo Harmonic, ROS 2 Jazzy, Ubuntu 24.04 |
-| Mapping and localization | SLAM Toolbox, AMCL |
+| Mapping and localization | SLAM Toolbox, AMCL, odometry from wheels and gyro |
 | Navigation | Nav2, and a custom PID route follower as the baseline |
 | Perception | OpenCV colour detection and ArUco markers |
 | Records and interface | SQLite, FastAPI, plain HTML, CSS and JavaScript |

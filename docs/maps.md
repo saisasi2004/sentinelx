@@ -63,8 +63,11 @@ The site editor draws waypoints and keepouts on a loaded map and sets the patrol
 arbiter. In the costmaps the zone is solid, the next 0.36 m is
 very costly, and the cost fades out at 0.75 m. Operator waypoints work only with Nav2, because the PID baseline follows the surveyed route graph.
 
-## Two SLAM choices
+## Three SLAM choices
 
+- **Trust in the odometry.** Since the gyro was added, the odometry is more exact than a single scan match. SLAM therefore has to
+  have a good reason to move away from it (`distance_variance_penalty` 0.04, `angle_variance_penalty` 0.03). Its largest error while
+  exploring was 0.03 to 0.09 m in three runs, against 0.11 to 0.25 m in three runs with the earlier values 0.08 and 0.15.
 - **Out-of-range rays.** SLAM Toolbox ignores rays that hit nothing within 3.5 m, which left unknown stripes along
   the aisle centres and made some checkpoints unreachable. `mapping_scan` reports them just beyond the SLAM range,
   so they clear space without adding obstacles.

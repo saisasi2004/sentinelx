@@ -3,7 +3,9 @@
 ## Limitations
 
 - **Simulation only.** No hardware test, no safety certification. Battery charge and charging are simulated.
-- **No sensor fusion.** Wheel odometry is the only odometry source. The IMU is shown but not fused.
+- **The gyro measures turning only.** A push straight to the side, without a turn, is invisible to wheels and gyro. Only the LiDAR check
+  finds it. The simulated gyro has noise but no offset, so a real one will do worse. With an offset of 0.005 rad/s added to the
+  recordings, the heading was up to 0.023 rad wrong after six minutes.
 - **Changing the warehouse has been tried only once.** Compact 02 worked from exploring to the last checkpoint. Rooms 03, Islands 04 and
   Corner 05 have not been checked to the end, see the [test report](test-report.md#not-run).
 - **Changing the warehouse restarts everything.** A live map that is not saved is lost, and the robot starts at its dock again. The
@@ -20,7 +22,7 @@
   four such tests it noticed and asked for its position, in the other two it did not. Set the position in Mapping after
   moving the robot in Gazebo. With objects close around the robot, a push can also stay unnoticed.
 - **Blockages are not identified.** The record says that LiDAR saw an obstacle, not what it was.
-- **The PID baseline drifts.** It uses wheel odometry alone, so its position error grows with distance. It must
+- **The PID baseline drifts.** It uses wheels and gyro alone, without the map, so its position error grows with distance. It must
   start at the origin.
 - **AMCL needs a starting pose.** The mission gives it the launch pose, or the last trusted position after a map change. If neither is
   certain, for example after a loss of position, set it in Mapping. It does not relocalize globally by itself.

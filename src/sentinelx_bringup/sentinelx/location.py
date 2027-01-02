@@ -1,15 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
 from .common import *
-from .control import cloud,inverse,transform
+from .control import cloud,inverse,transform,wrap
 from .maps import Grid
 from tf2_ros import TransformListener,Buffer,TransformException
 from rclpy.time import Time
 from nav_msgs.msg import OccupancyGrid,Odometry
 from nav2_msgs.msg import CostmapFilterInfo
 from geometry_msgs.msg import PoseWithCovarianceStamped
-from sentinelx_interfaces.msg import LocalizationStatus,MappingStatus
+from sentinelx_interfaces.msg import LocalizationStatus,MappingStatus,OdometryStatus
 import numpy as np
 import json
+
+TWIST=.12  # rad that AMCL may turn the robot without the gyro having seen it
 
 class Location:
     def __init__(self,node):
@@ -24,16 +26,18 @@ class Location:
         self.initial=node.pub(PoseWithCovarianceStamped,'/initialpose')
         self.base=None
         self.odom_seen=-100.
+        self.gyro=False;self.disagreements=None
         self.reset()
         node.sub(OccupancyGrid,'/map',self.map,LATCH)
         node.sub(Odometry,'/odom',self.odom,SENSOR)
+        node.sub(OdometryStatus,'/sentinel/odometry',self.agreement)
         node.sub(PoseWithCovarianceStamped,'/amcl_pose',self.amcl,LATCH)
     def reset(self):
         self.grid=self.p=self.masked=None
         self.cov=-1.
         self.area=0.
         self.amcl_seen=self.map_seen=-100.
-        self.lost=False;self.doubts=0;self.check_at=0.;self.finding=None
+        self.lost=False;self.doubts=0;self.check_at=0.;self.finding=None;self.agreed=None
     def map(self,m):
         if self.n.mode=='pid_baseline' or self.n.switching or not m.data:return
         self.grid=Grid(m)
@@ -60,7 +64,7 @@ class Location:
         m.header.frame_id='map';m.header.stamp=self.n.get_clock().now().to_msg()
         m.pose.pose=pose(*p)
         for i in [0,7,35]:m.pose.covariance[i]=.0225
-        self.cov=-1.;self.lost=False;self.doubts=0;self.check_at=wall()+2
+        self.cov=-1.;self.lost=False;self.doubts=0;self.check_at=wall()+2;self.agreed=None
         self.initial.publish(m)
     def odom(self,m):
         p=xy(m.pose.pose)
@@ -73,11 +77,26 @@ class Location:
         speed=abs(m.twist.twist.linear.x)+abs(m.twist.twist.angular.z)
         if speed>.025>=self.speed:self.moved=wall()
         self.speed=speed
+    def agreement(self,m):
+        """Wheels and gyro disagreed: a wheel slipped, or something turned the robot."""
+        self.gyro=m.gyro
+        if self.disagreements is not None and m.disagreements>self.disagreements:self.n.inc('slips');self.suspect()
+        self.disagreements=m.disagreements
+    def suspect(self):
+        """Count one poor LiDAR match in advance. This alone never changes the position: the LiDAR still decides."""
+        self.doubts=max(self.doubts,1)
+    def compare(self,p):
+        """AMCL may shift the robot a little at any time, but it cannot turn it further than the gyro has seen."""
+        if not self.gyro or not self.base:self.agreed=None;return
+        turn=wrap(p[2]-self.base[2])  # constant while AMCL and the gyro are both right
+        if self.agreed is None:self.agreed=turn
+        elif abs(wrap(turn-self.agreed))>TWIST:self.agreed=turn;self.suspect()
     def verify(self,scan):
         """Compare the LiDAR with the map twice a second. AMCL cannot notice that something pushed the robot.
 
-        After three poor matches in a row a search runs in the background. Its result is a correction in the map frame,
-        so it still holds if the robot moved meanwhile. Returns the corrected pose once, otherwise None.
+        After three poor matches in a row a search runs in the background, after two when wheels, gyro and AMCL disagree. Its
+        result is a correction in the map frame, so it still holds if the robot moved meanwhile. Returns the corrected pose once,
+        otherwise None.
         """
         if self.finding and self.finding.done():
             job,at=self.finding,self.asked;self.finding=None;found,through=job.result()
@@ -91,7 +110,7 @@ class Location:
         points=cloud(scan);p,_=self.lookup(Time.from_msg(scan.header.stamp))
         # A turning robot smears the scan, and a few returns prove nothing.
         if not p or len(points)<60 or self.spin>.15 or abs(self.n.sim()-stamp(scan.header.stamp))>.5:return None
-        if self.grid.fit(points,p)>=.8:self.lost=False;self.doubts=0;return None
+        if self.grid.fit(points,p)>=.8:self.lost=False;self.doubts=0;self.agreed=None;return None
         self.doubts+=1
         if self.doubts>=3:self.doubts=0;self.asked=p;self.finding=self.n.pool.submit(lambda g:(g.locate(points,p),g.through(points,p)),self.grid)
         return None
@@ -121,6 +140,7 @@ class Location:
             age=wall()-self.odom_seen
         else:
             p,age=self.lookup()
+            if p and mode=='nav2' and self.cov>=0:self.compare(p)
             if not self.grid or (mode=='nav2' and (not 0<=self.cov<.16 or self.silent() or self.lost)):p=None
         self.p=p if age<.65 and wall()-self.odom_seen<.55 and not self.n.switching else None
         source={'mapping':'SLAM','nav2':'AMCL','pid_baseline':'Odometry'}[mode]

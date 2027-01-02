@@ -319,6 +319,36 @@ def test_position_check_runs_in_the_background(m):
         loc.odom_seen=now[0];assert loc.lost and 'does not match the map' in loc.missing()
     finally:L.wall=L_wall
 
+class TestGyroHelpsThePositionCheck:
+    """Wheels, gyro and AMCL only raise a suspicion. The LiDAR decides."""
+    @pytest.fixture
+    def loc(self,m,monkeypatch):
+        from types import SimpleNamespace as N
+        from builtin_interfaces.msg import Time
+        from sentinelx import location as L
+        now=[500.];monkeypatch.setattr(L,'wall',lambda:now[0])
+        loc=m.loc;loc.cov=.01;loc.spin=0.;loc.check_at=0.;loc.lookup=lambda *a:((1.,0.,0.),0.)
+        loc.grid=N(fit=lambda *a:loc.match,locate=lambda *a:None,through=lambda *a:0.);loc.match=.5
+        scan=N(ranges=[1.]*200,range_min=.1,range_max=3.,angle_min=0.,angle_increment=.03,header=N(stamp=Time(sec=100)))
+        def check():loc.verify(scan);now[0]+=.6;return loc.finding is not None
+        loc.check=check;return loc
+    def status(self,n,gyro=True):
+        from sentinelx_interfaces.msg import OdometryStatus
+        return OdometryStatus(gyro=gyro,disagreements=n)
+    def test_normally_three_poor_matches(self,loc):assert [loc.check() for _ in range(3)]==[False,False,True]
+    def test_two_after_wheels_and_gyro_disagreed(self,m,loc):
+        loc.agreement(self.status(4));assert loc.doubts==0,'counts from before this start do not matter'
+        loc.agreement(self.status(5));assert m.metrics['slips']==1 and [loc.check() for _ in range(2)]==[False,True]
+    def test_a_good_match_clears_the_suspicion(self,loc):
+        loc.agreement(self.status(0));loc.agreement(self.status(1));loc.match=.9;loc.check();assert loc.doubts==0
+        loc.match=.5;assert [loc.check() for _ in range(3)]==[False,False,True]
+    def test_amcl_cannot_turn_the_robot_further_than_the_gyro(self,loc):
+        loc.agreement(self.status(0));loc.base=(0.,0.,.5);loc.compare((1.,0.,.5));assert loc.doubts==0
+        loc.base=(0.,0.,1.5);loc.compare((1.,0.,1.55));assert loc.doubts==0,'the gyro saw this turn'
+        loc.compare((1.,0.,1.8));assert loc.doubts==1
+    def test_without_a_gyro_amcl_is_not_suspected(self,loc):
+        loc.agreement(self.status(0,gyro=False));loc.base=(0.,0.,0.);loc.compare((1.,0.,0.));loc.compare((1.,0.,1.));assert loc.doubts==0
+
 def test_wedged_robot_drives_straight_out_before_it_turns(m):
     """Between racks the robot body does not fit a turn. Behind it is free, so it backs out and then tries again."""
     from types import SimpleNamespace as N

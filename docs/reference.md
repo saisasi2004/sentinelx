@@ -9,6 +9,7 @@
 | `environment` | `west` | Warehouse: `west`, `compact`, `rooms`, `islands` or `corner`. Without a `revision` of its own, any other than `west` is explored first and then checked |
 | `explore` | `false` | Explore first and then check the checkpoints, also in `west` |
 | `locate` | `true` | Gives AMCL the position by itself when it is certain: the launch pose, or the place the robot had before another map was loaded |
+| `gyro` | `true` | `false` takes the turning from the wheels too, to compare |
 | `navigation_mode` | `nav2` | `nav2`, `mapping` or `pid_baseline`. Falls back to `mapping` if there is no saved map |
 | `revision` | `west` | Map revision to load |
 | `map` | empty | Alternative to `revision`: the path of a registered `map.yaml` |
@@ -64,6 +65,8 @@ The action `/sentinel/patrol` (`sentinelx_interfaces/action/Patrol`) runs a patr
 | `/sentinel/state` | `MissionState` | `mission`, 14 Hz |
 | `/sentinel/safety` | `SafetyStatus` | `safety`, 25 Hz |
 | `/sentinel/navigation`, `/sentinel/metrics`, `/sentinel/battery` | `NavigationStatus`, `MissionMetrics`, `sensor_msgs/BatteryState` | `mission`, 2 Hz |
+| `/odom`, and the transform `odom → base_footprint` | `nav_msgs/Odometry` | `odometry`, from wheels and gyro |
+| `/sentinel/odometry` | `OdometryStatus` | `odometry`, 5 Hz. How well wheels and gyro agree |
 | `/sentinel/localization`, `/sentinel/mapping` | `LocalizationStatus`, `MappingStatus` | `mission` |
 | `/sentinel/detections` | `DetectionArray` | `vision`, per processed frame |
 | `/sentinel/raw`, `/sentinel/annotated` | `sensor_msgs/CompressedImage` | `vision` |
@@ -74,7 +77,7 @@ The action `/sentinel/patrol` (`sentinelx_interfaces/action/Patrol`) runs a patr
 | `/sentinel/benchmark` | `BenchmarkMetrics` | `mission`, during test runs |
 | `/sentinel/evaluation` | `EvaluationStatus` | `evaluation`. Derived from simulator truth. `touches_json` lists each contact with the robot's speed just before it |
 | `/sentinel/scan_mapping` | `sensor_msgs/LaserScan` | `mapping_scan`, mapping mode |
-| `/scan`, `/odom`, `/imu`, `/tf`, `/joint_states`, `/camera/image_raw`, `/camera/camera_info`, `/contacts` | Standard types | Gazebo bridge |
+| `/scan`, `/wheel_odom`, `/imu`, `/joint_states`, `/camera/image_raw`, `/camera/camera_info`, `/contacts` | Standard types | Gazebo bridge |
 | `/map`, `/amcl_pose`, `/plan`, `/local_plan`, `/global_costmap/costmap`, `/local_costmap/costmap` | Standard types | SLAM Toolbox, AMCL and Nav2 |
 
 ## Settings

@@ -41,14 +41,14 @@ def launch(ctx):
     else:
         world=root/'session.sdf'
         world.write_text(generate(f,assets,spawn))
-    env=dict(SX_CONFIG=str(config),SX_SPAWN=json.dumps(spawn),SX_DATA=str(root),SX_MODE=mode,SX_REV=rev if mode=='nav2' else '',SX_SEED=a['seed'],SX_SCENARIO=a['scenario'],SX_FRONTIER=a['frontier'],SX_PORT=a['port'],SX_ENVIRONMENT='custom' if own else place,SX_EXPLORE=str(explore).lower(),SX_LOCATE=a['locate'],GZ_SIM_RESOURCE_PATH=str(assets)+':'+os.getenv('GZ_SIM_RESOURCE_PATH',''))
+    env=dict(SX_CONFIG=str(config),SX_SPAWN=json.dumps(spawn),SX_DATA=str(root),SX_MODE=mode,SX_REV=rev if mode=='nav2' else '',SX_SEED=a['seed'],SX_SCENARIO=a['scenario'],SX_FRONTIER=a['frontier'],SX_PORT=a['port'],SX_ENVIRONMENT='custom' if own else place,SX_EXPLORE=str(explore).lower(),SX_LOCATE=a['locate'],SX_GYRO=a['gyro'],GZ_SIM_RESOURCE_PATH=str(assets)+':'+os.getenv('GZ_SIM_RESOURCE_PATH',''))
     actions=[SetEnvironmentVariable(k,v) for k,v in env.items()]
     def node(exe,package='sentinelx_bringup',**params):
         return Node(package=package,executable=exe,parameters=[dict(use_sim_time=True,**params)],output='screen')
     actions.extend([ExecuteProcess(cmd=['gz','sim','-r','-s','--headless-rendering','--seed',a['seed'],str(world)],output='screen'),
         node('parameter_bridge','ros_gz_bridge',config_file=str(SHARE/'config/bridge.yaml')),
         node('robot_state_publisher','robot_state_publisher',robot_description=(assets/'waffle.urdf').read_text()),
-        node('clock'),node('drive_watchdog'),node('safety'),node('evaluation'),node('vision'),
+        node('clock'),node('odometry'),node('drive_watchdog'),node('safety'),node('evaluation'),node('vision'),
         TimerAction(period=2.,actions=[node('mission')])])
     # The windows are separate programs: closing one does not stop the simulation or the robot.
     windows=[k for k in ('gazebo','rviz') if a[k]=='true']

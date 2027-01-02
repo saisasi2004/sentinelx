@@ -36,7 +36,7 @@ class Stack:
         from sensor_msgs.msg import LaserScan,CameraInfo
         from nav_msgs.msg import Odometry,OccupancyGrid,Path as Plan
         from sentinelx_interfaces.msg import (MissionState,SafetyStatus,LocalizationStatus,NavigationStatus,
-            MissionMetrics,DetectionArray,Incident,MappingStatus,EvaluationStatus)
+            MissionMetrics,DetectionArray,Incident,MappingStatus,EvaluationStatus,OdometryStatus)
         from sentinelx_interfaces.srv import Command
         from gz.transport13 import Node as Transport,SubscribeOptions
         from gz.msgs10.pose_v_pb2 import Pose_V
@@ -46,7 +46,7 @@ class Stack:
                 ('mapping',MappingStatus,'/sentinel/mapping',5),('incident',Incident,'/sentinel/incidents',5),
                 ('scan',LaserScan,'/scan',SENSOR),('camera',CameraInfo,'/camera/camera_info',SENSOR),
                 ('odom',Odometry,'/odom',SENSOR),('map',OccupancyGrid,'/map',LATCH),('plan',Plan,'/plan',5),('cmd',Twist,'/cmd_vel',5),
-                ('evaluation',EvaluationStatus,'/sentinel/evaluation',5)]:
+                ('evaluation',EvaluationStatus,'/sentinel/evaluation',5),('odometry',OdometryStatus,'/sentinel/odometry',5)]:
             self.node.create_subscription(typ,topic,lambda m,k=key:self.receive(k,m),qos)
         self.Command=Command
         self.services={k:self.node.create_client(Command,'/sentinel/'+k) for k in ('command','emergency')}

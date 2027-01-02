@@ -43,6 +43,17 @@ the code that look strange at first. All are from 2027-01-01.
 | Docking failed with "Dock range or pose invalid" | The moving cart had pushed the standing robot 0.9 m sideways. The wheels did not turn, so AMCL kept the old position and the app called it healthy | The mission compares LiDAR and map twice a second, finds the matching place within 1.6 m and corrects the position |
 | Robot pushed between two racks could not leave | It had no room to turn, and turning was the only thing it tried | It drives straight out first, then turns |
 
+## Found while adding the gyro
+
+The gyro samples were recorded in six drives and compared with Gazebo truth. Added up alone, they were 0.0001 to 0.004 rad wrong, so
+every larger error came from the program around them.
+
+| Found | Cause | Fix |
+| --- | --- | --- |
+| Heading up to 0.017 rad wrong, hardly better than the wheels | The last slow creep of a goal counted as rest, so a real turn was learned as a gyro offset | Rest is measured from where it began, and only what the gyro reports beyond the wheels counts as offset |
+| Heading 0.020 rad wrong after six minutes of exploring | After a short rest the learned offset was mostly noise, and noise adds up | The offset is used only when it is clearly larger than its uncertainty |
+| SLAM was 0.25 m wrong for a moment, although the odometry was right | Its settings came from the time of poor odometry, so it preferred any scan match | SLAM trusts the odometry more, see [maps](maps.md#three-slam-choices) |
+
 ## Other warehouses
 
 Four more warehouses, a list on the Mapping page to load one, and an automatic sequence: explore, save, load,

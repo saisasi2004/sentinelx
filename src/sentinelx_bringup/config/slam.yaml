@@ -3,7 +3,7 @@
 # on 2027-01-01: ranges, update distances, smear and penalties, no loop closing, own scan topic.
 slam_toolbox:
   ros__parameters:
-    angle_variance_penalty: 0.15
+    angle_variance_penalty: 0.03
     base_frame: base_footprint
     ceres_dogleg_type: TRADITIONAL_DOGLEG
     ceres_linear_solver: SPARSE_NORMAL_CHOLESKY
@@ -17,7 +17,7 @@ slam_toolbox:
     correlation_search_space_resolution: 0.01
     correlation_search_space_smear_deviation: 0.04
     debug_logging: false
-    distance_variance_penalty: 0.08
+    distance_variance_penalty: 0.04
     do_loop_closing: false
     enable_interactive_mode: false
     fine_search_angle_offset: 0.00349

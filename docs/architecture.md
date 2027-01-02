@@ -12,7 +12,10 @@ flowchart LR
     drive[/drive, DiffDrive/]
     truth[/dynamic_pose and contact sensors/]
   end
-  world -- scan, odom, camera, imu, tf --> bridge[ros_gz_bridge]
+  world -- scan, wheel_odom, camera, imu --> bridge[ros_gz_bridge]
+  bridge -- wheel_odom, imu --> odometry[odometry\nwheels and gyro]
+  odometry -- odom, tf --> amcl
+  odometry -- odom, tf --> slam
   bridge --> vision[vision\nOpenCV and ArUco]
   bridge --> slam[slam_toolbox\nmapping mode]
   bridge --> amcl[map_server and AMCL\nnav2 mode]
@@ -23,7 +26,9 @@ flowchart LR
   nav2 -- cmd_vel/nav2 --> safety
   mission -- cmd_vel/patrol, tracking,\ndock, recovery, manual --> safety[safety\narbiter]
   mission -- active controller --> safety
-  bridge -- scan, odom --> safety
+  bridge -- scan --> safety
+  odometry -- odom --> safety
+  odometry -- agreement --> mission
   safety == /cmd_vel ==> bridge
   bridge == /cmd_vel ==> watchdog[drive_watchdog\nGazebo side]
   watchdog ==> drive
@@ -41,6 +46,7 @@ flowchart LR
 | `mission` | `sentinelx/mission.py` | State machine, investigation, docking, records. Starts and supervises Nav2 |
 | `safety` | `sentinelx/safety.py`, `control.py` | Chooses one controller, checks every command, and is the only `/cmd_vel` publisher |
 | `drive_watchdog` | `bin/drive_watchdog` | Stops the wheels from the Gazebo side if `/cmd_vel` is silent for 0.28 s |
+| `odometry` | `sentinelx/odometry.py` | Distance from the wheels, turning from the gyro. Counts when the two disagree |
 | `vision` | `sentinelx/vision.py` | Coloured props and ArUco markers, confirmed over consecutive frames |
 | `evaluation` | `sentinelx/evaluation.py` | Compares the robot with simulator truth, counts contacts. Output is for people only |
 | `clock` | `bin/clock` | `/clock` at 100 Hz instead of every physics step |
@@ -57,12 +63,27 @@ packages would each have held one short Python file and the same dependencies.
 | --- | --- |
 | `/cmd_vel` | `safety` |
 | `map → odom` | AMCL in `nav2` mode, SLAM Toolbox in `mapping` mode, nobody in `pid_baseline` mode |
-| `odom → base_footprint` | Gazebo DiffDrive |
+| `odom → base_footprint` | `odometry` |
 | Nav2 goal | `mission`. A new goal waits until Nav2 confirms the previous one has ended |
 | Incident records | `mission` creates them, `web` only changes their status |
 
-There is no extended Kalman filter: wheel odometry is the only odometry source. The IMU is bridged and displayed
-but not fused.
+## Odometry and position checks
+
+The wheels measure distance well. They measure turning badly: a slipping wheel reports a turn that never happened, and a robot that is
+pushed turns without its wheels noticing. So `odometry` takes the distance from the wheels (`/wheel_odom`) and the turning from the gyro
+(`/imu`), and publishes `/odom` and its transform. AMCL, SLAM Toolbox, Nav2, the PID baseline and the arbiter all use that.
+
+- At rest it learns the small offset of the gyro. A turn faster than 0.02 rad/s is never taken for an offset.
+- If the gyro is silent for 0.15 s, the wheels take over the turning without a jump.
+- If the two differ by 0.08 rad within about a second, that counts as a disagreement: a wheel slipped, or something pushed the robot.
+  Steady slip of a few percent stays below that. It is corrected without an alarm.
+
+The mission uses this to check the position. Twice a second it compares LiDAR and map, and three poor matches in a row start a search for
+the right place. After a disagreement, or when AMCL turns the robot by more than 0.12 rad that the gyro did not see, two are enough. The
+gyro only raises a suspicion. The LiDAR decides, so a wrong suspicion cannot move the robot's position.
+
+There is no extended Kalman filter. Distance and turning each have one clearly better sensor, so there is little to weigh, and the rule
+fits into one file that is tested without ROS. Acceleration is not used: integrated twice, its noise is larger than the wheel error.
 
 ## State machine
 

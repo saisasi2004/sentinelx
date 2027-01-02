@@ -13,7 +13,7 @@
 
 | Differs | Nav2 | PID baseline |
 | --- | --- | --- |
-| Localization | AMCL on the saved map | Wheel odometry only |
+| Localization | AMCL on the saved map, with wheels and gyro | Wheels and gyro only |
 | Planning | A* on live costmaps | Shortest path on a fixed graph of aisles |
 | Control | Regulated pure pursuit | Custom PID |
 
@@ -39,6 +39,8 @@ source install/setup.bash && scripts/benchmark --into ~/.local/share/sentinelx
 - Why Nav2 takes longer per checkpoint was not analysed.
 
 ## Results
+
+**These runs are from before the gyro was added.** Both stacks then used the wheels alone for their odometry.
 
 <!-- benchmark -->
 Run 2027-01-01 16:23, 2 stacks at a time on 12 CPU threads. Mean ± standard deviation, n runs measured.

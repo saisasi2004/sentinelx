@@ -17,6 +17,7 @@ This will become version 0.1.0, the first release.
 - A safety node as the only source of `/cmd_vel`, with LiDAR stop, keepout zones, dead-man control and E-stop.
 - The Command Center, a local web page to control everything, with incident history and benchmark results.
 - Four more warehouses. Choose one on the page, and the robot explores it and then checks every checkpoint.
+- Odometry from wheels and gyro together. It notices wheel slip and pushes, and then checks the position sooner.
 - The robot finds its start position by itself after the launch and after loading a map.
 - Unit tests, live checks scored against Gazebo truth, and a repeatable benchmark.
 

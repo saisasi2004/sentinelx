@@ -1,4 +1,5 @@
-# /clock comes from bin/clock, throttled. Wheel contacts are read by bin/evaluation: they include the floor.
+# /clock comes from bin/clock, throttled. /odom and its transform come from sentinelx/odometry.py, which adds the gyro to /wheel_odom.
+# Wheel contacts are read by bin/evaluation: they include the floor.
 - direction: GZ_TO_ROS
   gz_topic_name: /imu
   gz_type_name: gz.msgs.IMU
@@ -14,13 +15,8 @@
 - direction: GZ_TO_ROS
   gz_topic_name: /odom
   gz_type_name: gz.msgs.Odometry
-  ros_topic_name: /odom
+  ros_topic_name: /wheel_odom
   ros_type_name: nav_msgs/msg/Odometry
-- direction: GZ_TO_ROS
-  gz_topic_name: /tf
-  gz_type_name: gz.msgs.Pose_V
-  ros_topic_name: /tf
-  ros_type_name: tf2_msgs/msg/TFMessage
 - direction: GZ_TO_ROS
   gz_topic_name: /camera/image_raw
   gz_type_name: gz.msgs.Image

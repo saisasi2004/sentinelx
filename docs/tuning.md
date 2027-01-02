@@ -24,6 +24,18 @@ In narrow gaps the PID baseline also steers towards the middle. When a LiDAR ret
 `1.6 × (left gap − right gap)` to the heading, at most 0.35 rad. If the arbiter stops it beside
 a corner, it turns on the spot towards the free side, at most six times per leg. Without this, odometry drift stops it between racks.
 
+## Wheels and gyro
+
+The values are at the top of `sentinelx/odometry.py`. They were chosen with a made-up robot in the unit tests, and the offset rules with six recorded drives.
+
+| Value | Setting | Why |
+| --- | --- | --- |
+| `STALE` | 0.15 s | Seven missed gyro samples. Then the wheels take over |
+| `REST`, `LEARN` | 0.5 s, 20 s | The offset is learned only while the wheels stand still, as an average. Only what the gyro reports beyond the wheels counts, because a goal ends with a slow creep that looks like rest |
+| `SURE` | 4 | The offset is used once it is four times larger than its own uncertainty. Before that it would mostly be noise |
+| `MAX_BIAS` | 0.02 rad/s | Faster than this at rest is a push, not an offset |
+| `SLIP`, `CLEAR` | 0.08 rad, 0.03 rad | Starts and ends a disagreement. Two limits, so that one slip counts once |
+
 ## Nav2 settings that matter here
 
 | Setting | Value | Why |

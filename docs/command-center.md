@@ -16,7 +16,7 @@ external request.
 | Incidents | Search, sort, filter, evidence, history, acknowledge, resolve, CSV and JSON export |
 | Benchmark Lab | Nav2 and PID comparison, incident distribution, run history |
 | Manual drive | Hold to drive, with a LiDAR clearance view |
-| Diagnostics | Scenarios, parameters, node health and topic rates |
+| Diagnostics | Scenarios, parameters, node health, topic rates, and how well wheels and gyro agree |
 
 *Start patrol* or *Resume*, *Pause*, *End mission*, *Return* and *E-stop* are on every view. When a control is off, a line under the
 title says what to do first.
